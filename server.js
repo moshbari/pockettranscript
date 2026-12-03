@@ -992,8 +992,8 @@ async function runYouTube(job, d, { anon }) {
   }
   job.status = 'error';
   job.error = !anon && d.lastSeen
-    ? "The server couldn't get this one, and your computer is asleep. Wake the Mac (with Chrome open) and try again."
-    : "The server couldn't get this one. It may have no captions. For YouTube backup, see pocket.99dfy.com/share";
+    ? "YouTube blocked our server on this one, and your computer is asleep. Wake your computer (with Chrome open) and try again."
+    : "YouTube blocked our server on this one, or the video has no captions. Your own computer can get it: see pocket.99dfy.com/computer";
   job.updatedAt = now();
   save();
 }
