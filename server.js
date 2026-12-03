@@ -584,7 +584,7 @@ function cleanPrompts(list) {
     if (!name) return { error: 'Every prompt needs a name.' };
     if (!text) return { error: `"${name}" needs its instruction.` };
     if (name.length > 60) return { error: `"${name.slice(0, 30)}…" is too long a name (60 letters max).` };
-    if (text.length > 4000) return { error: `"${name}" is too long (4,000 letters max).` };
+    if (text.length > 30000) return { error: `"${name}" is too long (30,000 letters max).` };
     if (RESERVED.has(name)) return { error: `"${name}" is already a built-in choice. Pick another name.` };
     if (seen.has(name.toLowerCase())) return { error: `Two prompts are called "${name}". Give each its own name.` };
     seen.add(name.toLowerCase());
