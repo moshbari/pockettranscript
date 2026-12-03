@@ -126,7 +126,7 @@ function render() {
     const text = document.createElement('textarea');
     text.className = 'text-input';
     text.placeholder = 'What should the AI do with the transcript? e.g. Write a Facebook post from this. Short sentences, one emoji, end with a question.';
-    text.maxLength = 4000;
+    text.maxLength = 30000;
     text.value = p.text;
     text.addEventListener('input', () => { p.text = text.value; markDirty(); });
 
