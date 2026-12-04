@@ -46,7 +46,7 @@ const okEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
 const now = () => Date.now();
 
 // ------------------------------------------------------------------ state --
-let state = { members: {}, manual: {}, gate: false };
+let state = { members: {}, manual: {}, gate: false, shorts: {} };   // shorts: 5-letter join code -> device code
 // usage[code] = { sessions: [{ s, e, n, x? }], ua, tz, first, last }
 //   s/e = start/end ms, n = how many pings, x = closed by the app (next ping starts fresh)
 let usage = {};
@@ -55,7 +55,7 @@ function load() {
   try {
     if (fs.existsSync(FILE)) {
       const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-      state = { members: raw.members || {}, manual: raw.manual || {}, gate: !!raw.gate };
+      state = { members: raw.members || {}, manual: raw.manual || {}, gate: !!raw.gate, shorts: raw.shorts || {} };
     }
     if (fs.existsSync(USAGE_FILE)) usage = JSON.parse(fs.readFileSync(USAGE_FILE, 'utf8')) || {};
     console.log(`[members] ${Object.keys(state.members).length} member(s), ${Object.keys(state.manual).length} on own list, gate ${state.gate ? 'ON' : 'off'}, ${Object.keys(usage).length} code(s) logged`);
@@ -130,7 +130,21 @@ const EXEMPT = [
 ];
 const exempt = (p) => EXEMPT.some((x) => p.startsWith(x));
 
-const GATE_MSG = 'Get Transcript is now for members only. Please update the app from the App Store (or Play Store), then sign in with the email you joined the program with.';
+// Old app versions have no sign-in screen, so the lock message itself says
+// how to get in: a 5-letter code made for THIS phone, typed on /join with name
+// + purchase email. That unlocks the old app as it is, no update needed.
+const SHORT_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
+function shortFor(code) {
+  for (const [k, v] of Object.entries(state.shorts)) if (v === code) return k;
+  let k;
+  do { k = Array.from({ length: 5 }, () => SHORT_ABC[Math.floor(Math.random() * SHORT_ABC.length)]).join(''); } while (state.shorts[k]);
+  state.shorts[k] = code;
+  save();
+  return k;
+}
+const gateMsg = (code) => code
+  ? `Get Transcript is now for members only. To keep using it, open pocket.99dfy.com/join in your browser and enter this code: ${shortFor(code)} with your name and the email you joined the program with. (Or update the app and sign in there.)`
+  : 'Get Transcript is now for members only. Please update the app, then sign in with the email you joined the program with.';
 
 function isMember(code) {
   return !!(code && state.members[code] && state.members[code].ok);
@@ -142,7 +156,8 @@ function middleware(req, res, next) {
   const code = codeFrom(req);
   if (code) touch(code, { ua: req.get('user-agent') });
   if (!state.gate || isMember(code)) return next();
-  res.status(403).json({ ok: false, gate: true, error: GATE_MSG, message: GATE_MSG });
+  const msg = gateMsg(code);
+  res.status(403).json({ ok: false, gate: true, error: msg, message: msg });
 }
 
 // ------------------------------------------------------------ the check ----
@@ -197,13 +212,17 @@ router.use(express.json());
 
 router.post('/api/member/verify', async (req, res) => {
   const b = req.body || {};
-  const code = String(b.deviceId || '').trim().toLowerCase();
+  // From the app: deviceId. From the /join page: the 5-letter code the lock message showed.
+  const join = String(b.joinCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const code = join ? state.shorts[join] || '' : String(b.deviceId || '').trim().toLowerCase();
   const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const email = cleanEmail(b.email);
+  if (join && tooMany(req.ip)) return res.status(429).json({ ok: false, error: 'Too many tries. Please wait an hour and try again.' });
+  if (join && !code) return res.status(400).json({ ok: false, error: "That code doesn't match. Type the 5 letters exactly as the app shows them." });
   if (!isCode(code)) return res.status(400).json({ ok: false, error: 'Please reinstall the app (no device code).' });
   if (!name) return res.status(400).json({ ok: false, error: 'Please type your name.' });
   if (!okEmail(email)) return res.status(400).json({ ok: false, error: "That email doesn't look right." });
-  if (tooMany(req.ip)) return res.status(429).json({ ok: false, error: 'Too many tries. Please wait an hour and try again.' });
+  if (!join && tooMany(req.ip)) return res.status(429).json({ ok: false, error: 'Too many tries. Please wait an hour and try again.' });
   let who;
   try { who = await lookup(email); } catch (e) {
     console.error('[members] verify could not check:', e.message);
@@ -216,12 +235,14 @@ router.post('/api/member/verify', async (req, res) => {
   const tz = Number(b.tz);
   state.members[code] = {
     ok: true, name, email, source: who.source, program: who.program, courses: who.courses,
-    platform: String(b.platform || platformOf(req.get('user-agent'))).slice(0, 30),
+    platform: String(b.platform || platformOf(join ? usage[code]?.ua : req.get('user-agent'))).slice(0, 30),
+    via: join ? 'web join' : 'app',
     model: String(b.model || '').slice(0, 60), appVersion: String(b.appVersion || '').slice(0, 30),
     tz: Number.isFinite(tz) ? tz : undefined,
     verifiedAt: now(), checkedAt: now(),
   };
-  touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined });
+  if (join) { if (Number.isFinite(tz) && usage[code]) usage[code].tz = tz; }
+  else touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined });
   save();
   res.json({ ok: true, member: true, name, email });
 });
@@ -355,6 +376,10 @@ function detail(code, days) {
 // ------------------------------------------------------------------ admin --
 const allowed = (req) => KEY && req.params.key === KEY;
 const daysOf = (req) => Math.min(400, Math.max(1, Number(req.query.days) || 7));
+
+router.get('/join', (_req, res) => {
+  res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'private', 'join.html'));
+});
 
 router.get('/members/:key', (req, res, next) => {
   if (!allowed(req)) return next();
