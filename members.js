@@ -1,0 +1,417 @@
+// Members: who may use Get Transcript, and how long each of them uses it.
+//
+// 1. THE LOCK. The app opens on a sign-in screen (name + the email they joined
+//    the program with). POST /api/member/verify checks the email against:
+//      a) Mosh's own list here (people from other programs), then
+//      b) course.99dfy.com's buyer list (POST /api/member-check there; an
+//         account that is active and has an active course).
+//    A passed check ties the phone's code to that name + email. Course members
+//    are re-checked once a day, so a refund (course revoked) locks them out.
+//
+//    The SERVER lock (`gate`) is a switch on the admin page, OFF by default.
+//    Turn it on once the app update with the sign-in screen is live: from then
+//    an old app (or anyone without a verified code) gets 403 {gate:true} with
+//    "please update the app" from every /api route that isn't exempt below.
+//
+// 2. THE LOG. Every /api request that carries a code is activity. Activity no
+//    more than GAP apart is one session; a longer pause starts a new one. New
+//    app versions also ping every minute while on screen (and "close" when
+//    they leave), which makes the minutes exact. Before that, minutes come from
+//    requests alone: close, but a session that is only reading counts short.
+//    A session counts at least one minute.
+//
+// 3. THE DASHBOARD. /members/<REPLY_KEY> (same private key as the cost page),
+//    built for a phone: people by name / email / code, minutes per day, every
+//    session, and the hours of the day people use the app (their own time).
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+
+const DATA_DIR = process.env.DATA_DIR || '/data';
+const FILE = path.join(DATA_DIR, 'members.json');
+const USAGE_FILE = path.join(DATA_DIR, 'usage-log.json');
+const KEY = process.env.REPLY_KEY || '';
+const COURSE_URL = process.env.MEMBER_CHECK_URL || 'https://course.99dfy.com/api/member-check';
+const COURSE_TOKEN = process.env.MEMBER_CHECK_TOKEN || '';
+
+const GAP_MS = 5 * 60 * 1000;          // a pause longer than this ends a session
+const MIN_SESSION_MS = 60 * 1000;      // a session counts at least a minute
+const KEEP_MS = 400 * 86400000;        // sessions older than this are dropped
+const RECHECK_MS = 24 * 3600 * 1000;   // course members re-checked daily
+const DEFAULT_TZ = 240;                // minutes east of UTC when a phone hasn't said (Abu Dhabi)
+
+const isCode = (s) => typeof s === 'string' && /^[a-f0-9]{32}$/.test(s) && s !== '0'.repeat(32);
+const cleanEmail = (s) => String(s || '').trim().toLowerCase().slice(0, 200);
+const okEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
+const now = () => Date.now();
+
+// ------------------------------------------------------------------ state --
+let state = { members: {}, manual: {}, gate: false };
+// usage[code] = { sessions: [{ s, e, n, x? }], ua, tz, first, last }
+//   s/e = start/end ms, n = how many pings, x = closed by the app (next ping starts fresh)
+let usage = {};
+
+function load() {
+  try {
+    if (fs.existsSync(FILE)) {
+      const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+      state = { members: raw.members || {}, manual: raw.manual || {}, gate: !!raw.gate };
+    }
+    if (fs.existsSync(USAGE_FILE)) usage = JSON.parse(fs.readFileSync(USAGE_FILE, 'utf8')) || {};
+    console.log(`[members] ${Object.keys(state.members).length} member(s), ${Object.keys(state.manual).length} on own list, gate ${state.gate ? 'ON' : 'off'}, ${Object.keys(usage).length} code(s) logged`);
+  } catch (e) {
+    console.error('[members] could not load, starting empty:', e.message);
+  }
+}
+
+function writeAtomic(file, data) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(data));
+  fs.renameSync(file + '.tmp', file);
+}
+function saveNow() {
+  try {
+    const cut = now() - KEEP_MS;
+    for (const u of Object.values(usage)) u.sessions = (u.sessions || []).filter((x) => x.e >= cut);
+    writeAtomic(FILE, state);
+    writeAtomic(USAGE_FILE, usage);
+  } catch (e) {
+    console.error('[members] could not save:', e.message);
+  }
+}
+let saveTimer = null;
+function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 5000);
+}
+process.on('SIGTERM', saveNow);
+load();
+
+// --------------------------------------------------------------- activity --
+function platformOf(ua) {
+  ua = String(ua || '');
+  if (/okhttp|Android/i.test(ua)) return 'Android';
+  if (/CFNetwork|Darwin|iPhone|iPad|GetTranscript\//i.test(ua)) return /Mozilla/.test(ua) && !/GetTranscript/.test(ua) ? 'Web (iPhone)' : 'iPhone';
+  if (/Mozilla/i.test(ua)) return 'Web';
+  return 'Other';
+}
+
+function touch(code, { ua, tz, close } = {}) {
+  const t = now();
+  const u = usage[code] || (usage[code] = { sessions: [], first: t });
+  u.last = t;
+  if (ua) u.ua = String(ua).slice(0, 160);
+  if (Number.isFinite(tz)) u.tz = Math.max(-840, Math.min(840, Math.round(tz)));
+  const last = u.sessions[u.sessions.length - 1];
+  if (last && !last.x && t - last.e <= GAP_MS) {
+    last.e = t; last.n++;
+  } else {
+    u.sessions.push({ s: t, e: t, n: 1 });
+  }
+  if (close) u.sessions[u.sessions.length - 1].x = 1;
+  save();
+}
+
+function codeFrom(req) {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  for (const c of [req.query.code, req.query.deviceId, b.deviceId, b.code, req.get('x-gt-code')]) {
+    const s = String(c || '').trim().toLowerCase();
+    if (isCode(s)) return s;
+  }
+  return null;
+}
+
+// Not activity, and never locked: the Chrome extension's polling, other admin
+// pages, other apps' callbacks, and the sign-in itself.
+const EXEMPT = [
+  '/api/member/', '/api/members-admin/', '/api/desktop/', '/api/pair',
+  '/api/costs/', '/api/reply/', '/api/community-admin/', '/api/app-versions',
+  '/api/usage',            // UOM AI Coach counts posts here
+];
+const exempt = (p) => EXEMPT.some((x) => p.startsWith(x));
+
+const GATE_MSG = 'Get Transcript is now for members only. Please update the app from the App Store (or Play Store), then sign in with the email you joined the program with.';
+
+function isMember(code) {
+  return !!(code && state.members[code] && state.members[code].ok);
+}
+
+// Mounted before every other route (after express.json).
+function middleware(req, res, next) {
+  if (!req.path.startsWith('/api/') || exempt(req.path)) return next();
+  const code = codeFrom(req);
+  if (code) touch(code, { ua: req.get('user-agent') });
+  if (!state.gate || isMember(code)) return next();
+  res.status(403).json({ ok: false, gate: true, error: GATE_MSG, message: GATE_MSG });
+}
+
+// ------------------------------------------------------------ the check ----
+async function courseCheck(email) {
+  if (!COURSE_TOKEN) throw new Error('MEMBER_CHECK_TOKEN not set');
+  const r = await fetch(COURSE_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-member-token': COURSE_TOKEN },
+    body: JSON.stringify({ email }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error('course check HTTP ' + r.status);
+  return r.json();   // { ok, member, name, courses }
+}
+
+// Who is this email? → { member, source, program, courses } (throws if the course site can't answer)
+async function lookup(email) {
+  const m = state.manual[email];
+  if (m) return { member: true, source: 'manual', program: m.program || '', courses: [] };
+  const c = await courseCheck(email);
+  return { member: !!c.member, source: 'course', program: '', courses: c.courses || [] };
+}
+
+// Course members: ask again once a day (in the background) so a refund locks
+// them out. If the course site is down, they stay in.
+function recheck(code) {
+  const m = state.members[code];
+  if (!m || !m.ok || m.source !== 'course' || m.checking) return;
+  if (now() - (m.checkedAt || 0) < RECHECK_MS) return;
+  m.checking = true;
+  courseCheck(m.email)
+    .then((c) => {
+      m.checkedAt = now();
+      if (!state.manual[m.email] && !c.member) { m.ok = false; m.lockedAt = now(); m.lockedWhy = 'no longer a buyer on course.99dfy.com'; }
+      else m.courses = c.courses || m.courses;
+      save();
+    })
+    .catch((e) => console.error('[members] recheck failed:', e.message))
+    .finally(() => { delete m.checking; });
+}
+
+// Email guessing: at most 20 tries an hour per IP.
+const tries = new Map();
+function tooMany(ip) {
+  const t = now(), list = (tries.get(ip) || []).filter((x) => t - x < 3600000);
+  list.push(t); tries.set(ip, list);
+  return list.length > 20;
+}
+
+const router = express.Router();
+router.use(express.json());
+
+router.post('/api/member/verify', async (req, res) => {
+  const b = req.body || {};
+  const code = String(b.deviceId || '').trim().toLowerCase();
+  const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const email = cleanEmail(b.email);
+  if (!isCode(code)) return res.status(400).json({ ok: false, error: 'Please reinstall the app (no device code).' });
+  if (!name) return res.status(400).json({ ok: false, error: 'Please type your name.' });
+  if (!okEmail(email)) return res.status(400).json({ ok: false, error: "That email doesn't look right." });
+  if (tooMany(req.ip)) return res.status(429).json({ ok: false, error: 'Too many tries. Please wait an hour and try again.' });
+  let who;
+  try { who = await lookup(email); } catch (e) {
+    console.error('[members] verify could not check:', e.message);
+    return res.status(503).json({ ok: false, error: "We couldn't check right now. Please try again in a minute." });
+  }
+  if (!who.member) {
+    return res.status(403).json({ ok: false, notMember: true,
+      error: "We can't find a membership with this email. Use the email you joined the program with. Still stuck? Message us and we'll sort it out." });
+  }
+  const tz = Number(b.tz);
+  state.members[code] = {
+    ok: true, name, email, source: who.source, program: who.program, courses: who.courses,
+    platform: String(b.platform || platformOf(req.get('user-agent'))).slice(0, 30),
+    model: String(b.model || '').slice(0, 60), appVersion: String(b.appVersion || '').slice(0, 30),
+    tz: Number.isFinite(tz) ? tz : undefined,
+    verifiedAt: now(), checkedAt: now(),
+  };
+  touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined });
+  save();
+  res.json({ ok: true, member: true, name, email });
+});
+
+router.get('/api/member/status', (req, res) => {
+  const code = String(req.query.deviceId || req.query.code || '').trim().toLowerCase();
+  if (!isCode(code)) return res.status(400).json({ ok: false, error: 'Bad code' });
+  recheck(code);
+  const m = state.members[code];
+  res.set('Cache-Control', 'no-store').json({
+    ok: true, member: isMember(code), name: m?.name || '', email: m?.email || '', gate: state.gate,
+  });
+});
+
+// Every minute while the app is on screen: { deviceId, event: open|alive|close, tz }
+router.post('/api/member/ping', (req, res) => {
+  const b = req.body || {};
+  const code = String(b.deviceId || '').trim().toLowerCase();
+  if (!isCode(code)) return res.status(400).json({ ok: false });
+  const tz = Number(b.tz);
+  touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined, close: b.event === 'close' });
+  const m = state.members[code];
+  if (m && Number.isFinite(tz)) m.tz = tz;
+  if (m && b.appVersion) m.appVersion = String(b.appVersion).slice(0, 30);
+  res.json({ ok: true, member: isMember(code) });
+});
+
+// "Sign out" in the app (also how a member removes their name/email from it).
+router.post('/api/member/signout', (req, res) => {
+  const code = String(req.body?.deviceId || '').trim().toLowerCase();
+  if (!isCode(code)) return res.status(400).json({ ok: false });
+  delete state.members[code];
+  save();
+  res.json({ ok: true });
+});
+
+// -------------------------------------------------------------- reports ----
+function tzOf(code) {
+  const m = state.members[code], u = usage[code];
+  if (m && Number.isFinite(m.tz)) return m.tz;
+  if (u && Number.isFinite(u.tz)) return u.tz;
+  return DEFAULT_TZ;
+}
+const lenOf = (x) => Math.max(MIN_SESSION_MS, x.e - x.s);
+const dayKey = (ms, tz) => new Date(ms + tz * 60000).toISOString().slice(0, 10);
+const hourOf = (ms, tz) => new Date(ms + tz * 60000).getUTCHours();
+const mins = (ms) => Math.round(ms / 60000);
+
+function nameHint(code) {
+  try { return require('./create').nameOf(code) || ''; } catch { return ''; }
+}
+
+function summary(code, days) {
+  const tz = tzOf(code), u = usage[code] || { sessions: [] }, m = state.members[code];
+  const today = dayKey(now(), tz), cut = now() - days * 86400000;
+  const recent = u.sessions.filter((x) => x.e >= cut);
+  const todayMs = u.sessions.filter((x) => dayKey(x.s, tz) === today).reduce((a, x) => a + lenOf(x), 0);
+  const recentMs = recent.reduce((a, x) => a + lenOf(x), 0);
+  const activeDays = new Set(recent.map((x) => dayKey(x.s, tz))).size;
+  return {
+    code, short: code.slice(0, 6),
+    member: isMember(code),
+    name: m?.name || '', email: m?.email || '', source: m?.source || '', program: m?.program || '',
+    courses: m?.courses || [], lockedWhy: m && !m.ok ? m.lockedWhy || '' : '',
+    hint: m?.name ? '' : nameHint(code),
+    platform: m?.platform || platformOf(u.ua), model: m?.model || '', appVersion: m?.appVersion || '',
+    tz, tzKnown: !!(m && Number.isFinite(m.tz)) || Number.isFinite(u.tz),
+    todayMin: mins(todayMs), periodMin: mins(recentMs), sessions: recent.length,
+    avgSessionMin: recent.length ? Math.round(recentMs / recent.length / 6000) / 10 : 0,
+    perActiveDayMin: activeDays ? mins(recentMs / activeDays) : 0, activeDays,
+    lastSeen: u.last || 0, verifiedAt: m?.verifiedAt || 0,
+  };
+}
+
+function overview(days) {
+  const codes = new Set([...Object.keys(usage), ...Object.keys(state.members)]);
+  const users = [...codes].map((c) => summary(c, days)).filter((s) => s.member || s.email || s.periodMin > 0 || s.lastSeen > now() - days * 86400000);
+  users.sort((a, b) => b.periodMin - a.periodMin || b.lastSeen - a.lastSeen);
+  // Hours of the day (each person's own clock) and weekdays, in minutes.
+  const hours = Array(24).fill(0), hoursPeople = Array.from({ length: 24 }, () => new Set());
+  const weekdays = Array(7).fill(0), cut = now() - days * 86400000;
+  const lengths = { '<5': 0, '5-15': 0, '15-30': 0, '30-60': 0, '60+': 0 };
+  for (const [code, u] of Object.entries(usage)) {
+    const tz = tzOf(code);
+    for (const x of u.sessions) {
+      if (x.e < cut) continue;
+      // spread the session's minutes over the hours it covers
+      for (let t = x.s; t < x.s + lenOf(x); t += 60000) {
+        const h = hourOf(t, tz); hours[h] += 1; hoursPeople[h].add(code);
+        weekdays[new Date(t + tz * 60000).getUTCDay()] += 1;
+      }
+      const l = lenOf(x) / 60000;
+      lengths[l < 5 ? '<5' : l < 15 ? '5-15' : l < 30 ? '15-30' : l < 60 ? '30-60' : '60+']++;
+    }
+  }
+  const members = users.filter((u) => u.member);
+  return {
+    gate: state.gate, days, now: now(),
+    totals: {
+      members: Object.values(state.members).filter((m) => m.ok).length,
+      activeToday: users.filter((u) => u.todayMin > 0).length,
+      minutesToday: users.reduce((a, u) => a + u.todayMin, 0),
+      minutesPeriod: users.reduce((a, u) => a + u.periodMin, 0),
+      notSignedIn: users.filter((u) => !u.member).length,
+      memberMinutesPeriod: members.reduce((a, u) => a + u.periodMin, 0),
+    },
+    hours, hoursPeople: hoursPeople.map((s) => s.size), weekdays, lengths,
+    users,
+    manual: Object.entries(state.manual).map(([email, m]) => ({ email, ...m })).sort((a, b) => b.addedAt - a.addedAt),
+  };
+}
+
+function detail(code, days) {
+  const tz = tzOf(code), u = usage[code] || { sessions: [] }, cut = now() - days * 86400000;
+  const byDay = {};
+  for (const x of u.sessions) {
+    if (x.e < cut) continue;
+    const d = dayKey(x.s, tz);
+    (byDay[d] = byDay[d] || { date: d, minutes: 0, sessions: 0, first: x.s, last: x.e });
+    byDay[d].minutes += lenOf(x) / 60000; byDay[d].sessions++;
+    byDay[d].first = Math.min(byDay[d].first, x.s); byDay[d].last = Math.max(byDay[d].last, x.e);
+  }
+  return {
+    ...summary(code, days),
+    days: Object.values(byDay).map((d) => ({ ...d, minutes: Math.round(d.minutes) })).sort((a, b) => (a.date < b.date ? 1 : -1)),
+    list: u.sessions.filter((x) => x.e >= cut).slice(-500).reverse()
+      .map((x) => ({ s: x.s, e: x.e, min: Math.round(lenOf(x) / 6000) / 10, pings: x.n })),
+  };
+}
+
+// ------------------------------------------------------------------ admin --
+const allowed = (req) => KEY && req.params.key === KEY;
+const daysOf = (req) => Math.min(400, Math.max(1, Number(req.query.days) || 7));
+
+router.get('/members/:key', (req, res, next) => {
+  if (!allowed(req)) return next();
+  res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'private', 'members.html'));
+});
+router.get('/api/members-admin/:key/overview', (req, res, next) => {
+  if (!allowed(req)) return next();
+  res.set('Cache-Control', 'no-store').json(overview(daysOf(req)));
+});
+router.get('/api/members-admin/:key/user/:code', (req, res, next) => {
+  if (!allowed(req)) return next();
+  if (!isCode(req.params.code)) return res.status(400).json({ ok: false });
+  res.set('Cache-Control', 'no-store').json(detail(req.params.code, Math.max(daysOf(req), 30)));
+});
+router.post('/api/members-admin/:key/manual', (req, res, next) => {
+  if (!allowed(req)) return next();
+  const email = cleanEmail(req.body?.email);
+  if (!okEmail(email)) return res.status(400).json({ ok: false, error: "That email doesn't look right." });
+  state.manual[email] = {
+    name: String(req.body?.name || '').trim().slice(0, 60),
+    program: String(req.body?.program || '').trim().slice(0, 60),
+    addedAt: now(),
+  };
+  // Anyone already locked out with this email gets back in.
+  for (const m of Object.values(state.members)) if (m.email === email) { m.ok = true; delete m.lockedWhy; }
+  save();
+  res.json({ ok: true });
+});
+router.delete('/api/members-admin/:key/manual/:email', async (req, res, next) => {
+  if (!allowed(req)) return next();
+  const email = cleanEmail(req.params.email);
+  delete state.manual[email];
+  // Signed in through this list? Keep them only if they are also a buyer.
+  const linked = Object.values(state.members).filter((m) => m.email === email && m.ok);
+  if (linked.length) {
+    let buyer = false;
+    try { buyer = !!(await courseCheck(email)).member; } catch { buyer = false; }
+    for (const m of linked) {
+      if (buyer) { m.source = 'course'; m.checkedAt = now(); }
+      else { m.ok = false; m.lockedAt = now(); m.lockedWhy = 'removed from your own list'; }
+    }
+  }
+  save();
+  res.json({ ok: true });
+});
+router.post('/api/members-admin/:key/gate', (req, res, next) => {
+  if (!allowed(req)) return next();
+  state.gate = !!req.body?.on;
+  saveNow();
+  console.log('[members] server lock', state.gate ? 'ON' : 'off');
+  res.json({ ok: true, gate: state.gate });
+});
+router.post('/api/members-admin/:key/signout/:code', (req, res, next) => {
+  if (!allowed(req)) return next();
+  delete state.members[req.params.code];
+  save();
+  res.json({ ok: true });
+});
+
+module.exports = { router, middleware, isMember };

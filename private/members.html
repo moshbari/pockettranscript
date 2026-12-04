@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GT Members">
+<meta name="theme-color" content="#0f172a">
+<title>Get Transcript · Members</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#0f172a; --mute:#64748b; --line:#e5e7eb; --brand:#2563eb; --soft:#dbeafe; --ok:#15803d; --okbg:#dcfce7; --warn:#b45309; --warnbg:#fef3c7; --bad:#b91c1c; --badbg:#fee2e2; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding-bottom:env(safe-area-inset-bottom); }
+  header { background:#0f172a; color:#fff; padding:calc(14px + env(safe-area-inset-top)) 16px 14px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; }
+  header .sub { color:#94a3b8; font-size:13px; }
+  .periods { display:flex; gap:6px; margin-top:10px; }
+  .periods button { flex:1; border:0; border-radius:8px; padding:8px 0; background:#1e293b; color:#cbd5e1; font:inherit; font-size:14px; }
+  .periods button.on { background:#fff; color:#0f172a; font-weight:600; }
+  main { max-width:760px; margin:0 auto; padding:14px; }
+  .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  @media (min-width:640px) { .tiles { grid-template-columns:repeat(4,1fr); } }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .tile .n { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tile .l { color:var(--mute); font-size:13px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:14px; }
+  section h2 { margin:0 0 4px; font-size:16px; }
+  section .why { color:var(--mute); font-size:13px; margin:0 0 12px; }
+  .bars { display:flex; align-items:flex-end; gap:2px; height:120px; }
+  .bars .b { flex:1; background:var(--brand); border-radius:3px 3px 0 0; min-height:2px; position:relative; }
+  .bars .b.peak { background:#1d4ed8; }
+  .axis { display:flex; gap:2px; font-size:10px; color:var(--mute); margin-top:4px; }
+  .axis span { flex:1; text-align:center; }
+  .peaks { margin-top:10px; font-size:14px; }
+  .rows .r { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+  .rows .r .k { width:66px; white-space:nowrap; color:var(--mute); }
+  .rows .r .track { flex:1; background:#f1f5f9; border-radius:4px; height:14px; overflow:hidden; }
+  .rows .r .fill { background:var(--brand); height:100%; }
+  .rows .r .v { width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+  .lock { display:flex; gap:12px; align-items:center; justify-content:space-between; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.ok { background:var(--okbg); color:var(--ok); } .pill.warn { background:var(--warnbg); color:var(--warn); } .pill.bad { background:var(--badbg); color:var(--bad); } .pill.blue { background:var(--soft); color:var(--brand); }
+  button.act { border:0; border-radius:10px; padding:10px 14px; font:inherit; font-weight:600; background:var(--brand); color:#fff; white-space:nowrap; }
+  button.act.ghost { background:#f1f5f9; color:var(--ink); }
+  button.act.danger { background:var(--bad); }
+  input, select { font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; width:100%; background:#fff; }
+  .search { display:flex; gap:8px; margin-bottom:10px; }
+  .search select { width:auto; }
+  .user { border-top:1px solid var(--line); padding:12px 0; cursor:pointer; }
+  .user:first-of-type { border-top:0; }
+  .user .top { display:flex; justify-content:space-between; gap:8px; }
+  .user .nm { font-weight:600; }
+  .user .em { color:var(--mute); font-size:13px; word-break:break-all; }
+  .user .mins { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .user .mins b { font-size:18px; }
+  .user .meta { color:var(--mute); font-size:12px; margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .detail { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; cursor:default; }
+  .detail h3 { margin:12px 0 6px; font-size:14px; }
+  .detail h3:first-child { margin-top:0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--mute); font-weight:500; }
+  td.n, th.n { text-align:right; }
+  .form { display:grid; gap:8px; }
+  @media (min-width:640px) { .form { grid-template-columns:1fr 1.4fr 1fr auto; } }
+  .manual .m { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid var(--line); padding:10px 0; }
+  .note { color:var(--mute); font-size:13px; }
+  .err { color:var(--bad); font-size:13px; }
+  .empty { color:var(--mute); text-align:center; padding:20px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Get Transcript · Members</h1>
+  <div class="sub" id="updated">Loading…</div>
+  <div class="periods" id="periods">
+    <button data-d="1">Today</button><button data-d="7" class="on">7 days</button><button data-d="30">30 days</button><button data-d="90">90 days</button>
+  </div>
+</header>
+<main>
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <div class="lock">
+      <div>
+        <h2>Lock for non-members</h2>
+        <p class="why" id="lockWhy" style="margin:0"></p>
+      </div>
+      <button class="act" id="lockBtn">…</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>When people use the app</h2>
+    <p class="why">Minutes used in each hour of the day, by each person's own clock.</p>
+    <div class="bars" id="hours"></div>
+    <div class="axis" id="hoursAxis"></div>
+    <div class="peaks" id="peaks"></div>
+  </section>
+
+  <section>
+    <h2>How long they keep going</h2>
+    <p class="why">Each session is one sitting. It ends after 5 minutes without using the app.</p>
+    <div class="rows" id="lengths"></div>
+  </section>
+
+  <section>
+    <h2>Days of the week</h2>
+    <div class="rows" id="weekdays"></div>
+  </section>
+
+  <section>
+    <h2>People</h2>
+    <p class="why">Tap a person for each day and every session.</p>
+    <div class="search">
+      <input id="q" placeholder="Search name, email or code" autocomplete="off">
+      <select id="who"><option value="all">Everyone</option><option value="members">Members</option><option value="not">Not signed in</option></select>
+    </div>
+    <div id="users"></div>
+  </section>
+
+  <section class="manual">
+    <h2>Your own list</h2>
+    <p class="why">Buyers on course.99dfy.com get in on their own. Add people here who aren't on it, for example customers of another program.</p>
+    <div class="form">
+      <input id="mName" placeholder="Name">
+      <input id="mEmail" type="email" placeholder="Email" autocapitalize="off">
+      <input id="mProgram" placeholder="Program (optional)">
+      <button class="act" id="mAdd">Add</button>
+    </div>
+    <div class="err" id="mErr"></div>
+    <div id="manual"></div>
+  </section>
+  <p class="note" style="text-align:center">Before the app update, minutes come only from what the app asks the server. Updated apps report every minute on screen, so they're exact.</p>
+</main>
+<script>
+const KEY = location.pathname.split('/').filter(Boolean)[1];
+const API = '/api/members-admin/' + KEY;
+let days = 7, data = null, open = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hm = (m) => m >= 60 ? Math.floor(m / 60) + 'h ' + String(Math.round(m % 60)).padStart(2, '0') + 'm' : Math.round(m) + 'm';
+const hourLabel = (h) => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+function ago(ms) {
+  if (!ms) return 'never';
+  const s = (Date.now() - ms) / 1000;
+  if (s < 90) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' days ago';
+}
+// a time on that person's clock
+function theirTime(ms, tz, withDate) {
+  const d = new Date(ms + tz * 60000);
+  const t = hourLabel(d.getUTCHours()).replace(/(am|pm)/, ':' + String(d.getUTCMinutes()).padStart(2, '0') + '$1');
+  return withDate ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ' ' + t : t;
+}
+const tzText = (tz) => 'UTC' + (tz >= 0 ? '+' : '−') + Math.floor(Math.abs(tz) / 60) + (Math.abs(tz) % 60 ? ':' + String(Math.abs(tz) % 60).padStart(2, '0') : '');
+
+async function load() {
+  const r = await fetch(API + '/overview?days=' + days, { cache: 'no-store' });
+  if (!r.ok) { $('updated').textContent = 'Could not load (' + r.status + ')'; return; }
+  data = await r.json();
+  render();
+}
+
+function render() {
+  const t = data.totals;
+  const label = days === 1 ? 'today' : 'last ' + days + ' days';
+  const members = data.users.filter((u) => u.member);
+  const avgDay = members.length ? Math.round(members.reduce((a, u) => a + u.perActiveDayMin, 0) / Math.max(1, members.filter((u) => u.activeDays).length)) : 0;
+  $('updated').textContent = 'Updated ' + new Date(data.now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + label;
+  $('tiles').innerHTML = [
+    [t.members, 'members signed in'],
+    [t.activeToday, 'used it today'],
+    [hm(t.minutesToday), 'used today (all)'],
+    [hm(avgDay), 'per member, on days they use it'],
+  ].map(([n, l]) => `<div class="tile"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+
+  $('lockWhy').innerHTML = data.gate
+    ? '<span class="pill ok">ON</span> Only signed-in members can use the app. Older app versions are asked to update.'
+    : '<span class="pill warn">OFF</span> Anyone can still use the app. Turn this on once the app update with the sign-in screen is live.';
+  $('lockBtn').textContent = data.gate ? 'Turn off' : 'Turn on';
+  $('lockBtn').className = 'act' + (data.gate ? ' ghost' : '');
+  $('lockBtn').dataset.armed = '';
+
+  const max = Math.max(1, ...data.hours);
+  const top = data.hours.map((m, h) => [m, h]).sort((a, b) => b[0] - a[0]).filter((x) => x[0] > 0).slice(0, 3).map((x) => x[1]);
+  $('hours').innerHTML = data.hours.map((m, h) => `<div class="b${top.includes(h) ? ' peak' : ''}" style="height:${Math.max(2, m / max * 100)}%" title="${hourLabel(h)}: ${hm(m)}, ${data.hoursPeople[h]} people"></div>`).join('');
+  $('hoursAxis').innerHTML = data.hours.map((_, h) => `<span>${h % 6 === 0 ? hourLabel(h) : ''}</span>`).join('');
+  $('peaks').innerHTML = top.length
+    ? '<b>Busiest:</b> ' + top.map((h) => `${hourLabel(h)}–${hourLabel((h + 1) % 24)} (${hm(data.hours[h])}, ${data.hoursPeople[h]} ${data.hoursPeople[h] === 1 ? 'person' : 'people'})`).join(' · ')
+    : '<span class="note">No use yet in this period.</span>';
+
+  const L = data.lengths, lmax = Math.max(1, ...Object.values(L)), ltot = Object.values(L).reduce((a, b) => a + b, 0);
+  const lname = { '<5': 'under 5m', '5-15': '5–15m', '15-30': '15–30m', '30-60': '30–60m', '60+': '1h +' };
+  $('lengths').innerHTML = Object.entries(L).map(([k, v]) => `<div class="r"><span class="k">${lname[k]}</span><div class="track"><div class="fill" style="width:${v / lmax * 100}%"></div></div><span class="v">${v} · ${ltot ? Math.round(v / ltot * 100) : 0}%</span></div>`).join('');
+
+  const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], wmax = Math.max(1, ...data.weekdays);
+  $('weekdays').innerHTML = data.weekdays.map((m, i) => `<div class="r"><span class="k">${W[i]}</span><div class="track"><div class="fill" style="width:${m / wmax * 100}%"></div></div><span class="v">${hm(m)}</span></div>`).join('');
+
+  renderUsers();
+  $('manual').innerHTML = data.manual.length ? data.manual.map((m) => `
+    <div class="m"><div><div class="nm">${esc(m.name || '(no name)')}${m.program ? ` <span class="pill blue">${esc(m.program)}</span>` : ''}</div><div class="em">${esc(m.email)}</div></div>
+    <button class="act ghost" data-rm="${esc(m.email)}">Remove</button></div>`).join('') : '<p class="note">Nobody added yet.</p>';
+}
+
+function renderUsers() {
+  const q = $('q').value.trim().toLowerCase(), who = $('who').value;
+  const list = data.users.filter((u) =>
+    (who === 'all' || (who === 'members' ? u.member : !u.member)) &&
+    (!q || [u.name, u.email, u.code, u.hint, u.program].join(' ').toLowerCase().includes(q)));
+  $('users').innerHTML = list.length ? list.map((u) => `
+    <div class="user" data-code="${u.code}">
+      <div class="top">
+        <div>
+          <div class="nm">${esc(u.name || u.hint || 'Not signed in')} ${u.member ? `<span class="pill ok">${u.source === 'manual' ? esc(u.program || 'own list') : 'buyer'}</span>` : u.lockedWhy ? '<span class="pill bad">locked</span>' : '<span class="pill warn">not signed in</span>'}</div>
+          <div class="em">${esc(u.email || 'code ' + u.short + '…')}</div>
+        </div>
+        <div class="mins"><b>${hm(u.periodMin)}</b><div class="note">today ${hm(u.todayMin)}</div></div>
+      </div>
+      <div class="meta"><span>${u.sessions} sessions</span><span>avg ${hm(u.avgSessionMin)}</span><span>${u.activeDays} days active</span><span>${esc(u.platform)}${u.appVersion ? ' ' + esc(u.appVersion) : ''}</span><span>seen ${ago(u.lastSeen)}</span></div>
+      ${open === u.code ? '<div class="detail" id="detail">Loading…</div>' : ''}
+    </div>`).join('') : '<div class="empty">No one matches.</div>';
+  if (open && list.some((u) => u.code === open)) loadDetail(open);
+}
+
+async function loadDetail(code) {
+  const r = await fetch(API + '/user/' + code + '?days=' + Math.max(days, 30), { cache: 'no-store' });
+  const d = await r.json(), el = $('detail');
+  if (!el) return;
+  const dmax = Math.max(1, ...d.days.map((x) => x.minutes));
+  el.innerHTML = `
+    <div class="note">Times are on their clock (${tzText(d.tz)}${d.tzKnown ? '' : ', guessed until their app updates'}). Code ${d.code}${d.model ? ' · ' + esc(d.model) : ''}${d.courses.length ? ' · ' + esc(d.courses.join(', ')) : ''}${d.lockedWhy ? ' · locked: ' + esc(d.lockedWhy) : ''}</div>
+    <h3>Each day (last ${Math.max(days, 30)} days)</h3>
+    ${d.days.length ? `<div class="rows">${d.days.map((x) => `<div class="r"><span class="k">${new Date(x.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span><div class="track"><div class="fill" style="width:${x.minutes / dmax * 100}%"></div></div><span class="v">${hm(x.minutes)}</span></div>`).join('')}</div>` : '<p class="note">No use yet.</p>'}
+    <h3>Every session</h3>
+    ${d.list.length ? `<table><tr><th>When</th><th>Until</th><th class="n">Length</th></tr>${d.list.map((x) => `<tr><td>${theirTime(x.s, d.tz, true)}</td><td>${theirTime(x.e, d.tz)}</td><td class="n">${hm(x.min)}</td></tr>`).join('')}</table>` : '<p class="note">None.</p>'}
+    ${d.member ? `<p style="margin-top:12px"><button class="act ghost" data-signout="${d.code}">Sign this phone out</button></p>` : ''}`;
+}
+
+$('periods').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  days = +b.dataset.d;
+  [...$('periods').children].forEach((x) => x.classList.toggle('on', x === b));
+  load();
+};
+$('q').oninput = renderUsers;
+$('who').onchange = renderUsers;
+$('users').onclick = async (e) => {
+  const so = e.target.closest('[data-signout]');
+  if (so) {
+    if (so.dataset.armed !== '1') { so.dataset.armed = '1'; so.textContent = 'Tap again to sign out'; return; }
+    await fetch(API + '/signout/' + so.dataset.signout, { method: 'POST' });
+    return load();
+  }
+  if (e.target.closest('.detail')) return;
+  const u = e.target.closest('.user'); if (!u) return;
+  open = open === u.dataset.code ? null : u.dataset.code;
+  renderUsers();
+};
+$('lockBtn').onclick = async () => {
+  const b = $('lockBtn');
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = data.gate ? 'Tap again: unlock' : 'Tap again: lock'; return; }
+  await fetch(API + '/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !data.gate }) });
+  load();
+};
+$('mAdd').onclick = async () => {
+  $('mErr').textContent = '';
+  const r = await fetch(API + '/manual', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: $('mName').value, email: $('mEmail').value, program: $('mProgram').value }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('mErr').textContent = j.error || 'Could not add.'; return; }
+  $('mName').value = $('mEmail').value = $('mProgram').value = '';
+  load();
+};
+$('manual').onclick = async (e) => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again'; return; }
+  await fetch(API + '/manual/' + encodeURIComponent(b.dataset.rm), { method: 'DELETE' });
+  load();
+};
+load();
+setInterval(() => { if (!open) load(); }, 60000);
+</script>
+</body>
+</html>

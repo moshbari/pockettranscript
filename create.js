@@ -624,3 +624,4 @@ router.post('/api/community-admin/:key/:id/:action(hide|show)', (req, res, next)
 
 load();
 module.exports = router;
+router.nameOf = (code) => names[code] || '';

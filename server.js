@@ -25,6 +25,12 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', true);   // Railway's edge: req.ip is the phone, not the proxy
 app.use(express.json({ limit: '12mb' }));   // transcripts of long videos are chunky
 
+// Members only: the sign-in check, the usage log (every /api call with a code),
+// and the server lock (off until the app update ships). See members.js.
+const members = require('./members');
+app.use(members.middleware);
+app.use(members.router);
+
 // ---------------------------------------------------------------- state ----
 // deviceId -> { name, lastSeen, jobs: Map<jobId, job>, waiters: [fn] }
 const devices = new Map();
