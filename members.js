@@ -154,8 +154,13 @@ function isMember(code) {
 function middleware(req, res, next) {
   if (!req.path.startsWith('/api/') || exempt(req.path)) return next();
   const code = codeFrom(req);
-  if (code) touch(code, { ua: req.get('user-agent') });
-  if (!state.gate || isMember(code)) return next();
+  if (!state.gate || isMember(code)) {
+    if (code) touch(code, { ua: req.get('user-agent') });
+    return next();
+  }
+  // Locked out: NOT counted as use (it used to be, which made blocked phones
+  // look like they were using the app). Just remember the last try.
+  if (code) { const u = usage[code] || (usage[code] = { sessions: [], first: now() }); u.blockedLast = now(); u.blockedTries = (u.blockedTries || 0) + 1; }
   const msg = gateMsg(code);
   res.status(403).json({ ok: false, gate: true, error: msg, message: msg });
 }
@@ -439,4 +444,10 @@ router.post('/api/members-admin/:key/signout/:code', (req, res, next) => {
   res.json({ ok: true });
 });
 
-module.exports = { router, middleware, isMember };
+// For routes outside /api (Android share sheet): null = allowed, else the lock message.
+function gateCheck(code) {
+  if (!state.gate || isMember(code)) { if (code) touch(code, {}); return null; }
+  return gateMsg(code);
+}
+
+module.exports = { router, middleware, isMember, gateCheck };

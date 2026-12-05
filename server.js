@@ -1145,6 +1145,9 @@ function cookieCode(req) {
 
 app.post('/android/share', upload.single('file'), (req, res) => {
   const code = cookieCode(req);
+  // Members only: this route is outside /api, so the lock must be checked here.
+  const locked = members.gateCheck(isValidDeviceId(code) ? code : null);
+  if (locked) return res.redirect(303, '/android/?error=' + encodeURIComponent(locked));
   req.query.deviceId = code;
   req.body = req.body || {};
   // Apps put the link in any of the three fields; join them so firstUrl finds it.
