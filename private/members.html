@@ -135,9 +135,10 @@
   <p class="note" style="text-align:center">Before the app update, minutes come only from what the app asks the server. Updated apps report every minute on screen, so they're exact.</p>
 </main>
 <script>
+(() => {
 const KEY = location.pathname.split('/').filter(Boolean)[1];
 const API = '/api/members-admin/' + KEY;
-let days = 7, data = null, open = null;
+let days = 7, data = null, openCode = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = (m) => m >= 60 ? Math.floor(m / 60) + 'h ' + String(Math.round(m % 60)).padStart(2, '0') + 'm' : Math.round(m) + 'm';
@@ -221,9 +222,9 @@ function renderUsers() {
         <div class="mins"><b>${hm(u.periodMin)}</b><div class="note">today ${hm(u.todayMin)}</div></div>
       </div>
       <div class="meta"><span>${u.sessions} sessions</span><span>avg ${hm(u.avgSessionMin)}</span><span>${u.activeDays} days active</span><span>${esc(u.platform)}${u.appVersion ? ' ' + esc(u.appVersion) : ''}</span><span>seen ${ago(u.lastSeen)}</span></div>
-      ${open === u.code ? '<div class="detail" id="detail">Loading…</div>' : ''}
+      ${openCode === u.code ? '<div class="detail" id="detail">Loading…</div>' : ''}
     </div>`).join('') : '<div class="empty">No one matches.</div>';
-  if (open && list.some((u) => u.code === open)) loadDetail(open);
+  if (openCode && list.some((u) => u.code === openCode)) loadDetail(openCode);
 }
 
 async function loadDetail(code) {
@@ -257,7 +258,7 @@ $('users').onclick = async (e) => {
   }
   if (e.target.closest('.detail')) return;
   const u = e.target.closest('.user'); if (!u) return;
-  open = open === u.dataset.code ? null : u.dataset.code;
+  openCode = openCode === u.dataset.code ? null : u.dataset.code;
   renderUsers();
 };
 $('lockBtn').onclick = async () => {
@@ -282,7 +283,8 @@ $('manual').onclick = async (e) => {
   load();
 };
 load();
-setInterval(() => { if (!open) load(); }, 60000);
+setInterval(() => { if (!openCode) load(); }, 60000);
+})();
 </script>
 </body>
 </html>
