@@ -449,6 +449,30 @@ router.post('/api/members-admin/:key/gate', (req, res, next) => {
   console.log('[members] server lock', state.gate ? 'ON' : 'off');
   res.json({ ok: true, gate: state.gate });
 });
+// ------------------------------------------------------------ admin login --
+// pocket.99dfy.com/admin (the "Admin" link in the sales page footer): Mosh types
+// his password once, the page keeps the key on that device and shows the links
+// to his private pages. Only a salted scrypt hash of the password is here; the
+// password itself is in ~/.config/gettranscript-member.env (GT_ADMIN_PASSWORD).
+const ADMIN_HASH = process.env.ADMIN_PASSWORD_HASH || '3d454d7a9d255acd8d1301e87f133643:45535a7e63267eeefab33d664838c138d4f16be9a4186b394131d45d98c672cd';
+const adminTries = new Map();
+router.get('/admin', (_req, res) => {
+  res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'private', 'admin.html'));
+});
+router.post('/api/admin/login', (req, res) => {
+  const t = now(), list = (adminTries.get(req.ip) || []).filter((x) => t - x < 3600000);
+  if (list.length >= 10) return res.status(429).json({ ok: false, error: 'Too many tries. Wait an hour.' });
+  const pw = String(req.body?.password || '').trim().toLowerCase();
+  const [salt, want] = ADMIN_HASH.split(':');
+  const got = require('crypto').scryptSync(pw, salt, 32);
+  if (!KEY || !require('crypto').timingSafeEqual(got, Buffer.from(want, 'hex'))) {
+    list.push(t); adminTries.set(req.ip, list);
+    return res.status(403).json({ ok: false, error: "That's not the password." });
+  }
+  res.json({ ok: true, key: KEY });
+});
+router.get('/api/admin/check/:key', (req, res) => res.json({ ok: !!KEY && req.params.key === KEY }));
+
 // Clear the usage log of phones that never signed in (no member record at all).
 // Signed-in members and locked ex-members are kept. The removed entries are
 // copied to /data/usage-cleared-<time>.json first, so nothing is lost for good.
