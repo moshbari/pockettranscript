@@ -35,7 +35,6 @@ const COURSE_URL = process.env.MEMBER_CHECK_URL || 'https://course.99dfy.com/api
 const COURSE_TOKEN = process.env.MEMBER_CHECK_TOKEN || '';
 
 const GAP_MS = 5 * 60 * 1000;          // a pause longer than this ends a session
-const MIN_SESSION_MS = 60 * 1000;      // a session counts at least a minute
 const KEEP_MS = 400 * 86400000;        // sessions older than this are dropped
 const RECHECK_MS = 24 * 3600 * 1000;   // course members re-checked daily
 const DEFAULT_TZ = 240;                // minutes east of UTC when a phone hasn't said (Abu Dhabi)
@@ -303,10 +302,12 @@ function tzOf(code) {
   if (u && Number.isFinite(u.tz)) return u.tz;
   return DEFAULT_TZ;
 }
-const lenOf = (x) => Math.max(MIN_SESSION_MS, x.e - x.s);
+// Real length, to the second (no minimum: work in this app takes seconds).
+const lenOf = (x) => Math.max(0, x.e - x.s);
 const dayKey = (ms, tz) => new Date(ms + tz * 60000).toISOString().slice(0, 10);
 const hourOf = (ms, tz) => new Date(ms + tz * 60000).getUTCHours();
-const mins = (ms) => Math.round(ms / 60000);
+// Minutes WITH the seconds kept (1.5 = 1 min 30 s), rounded to the second.
+const mins = (ms) => Math.round(ms / 1000) / 60;
 
 function nameHint(code) {
   try { return require('./create').nameOf(code) || ''; } catch { return ''; }
@@ -333,7 +334,8 @@ function summary(code, R, use) {
   // person's own clock: that's what shows when they are free.)
   const today = dayKey(now(), DEFAULT_TZ);
   const recent = u.sessions.filter((x) => inR(x, R));
-  const todayMs = u.sessions.filter((x) => dayKey(x.s, DEFAULT_TZ) === today).reduce((a, x) => a + lenOf(x), 0);
+  const todayList = u.sessions.filter((x) => dayKey(x.s, DEFAULT_TZ) === today);
+  const todayMs = todayList.reduce((a, x) => a + lenOf(x), 0);
   const recentMs = recent.reduce((a, x) => a + lenOf(x), 0);
   const activeDays = new Set(recent.map((x) => dayKey(x.s, DEFAULT_TZ))).size;
   return {
@@ -344,8 +346,8 @@ function summary(code, R, use) {
     hint: m?.name ? '' : nameHint(code),
     platform: m?.platform || platformOf(u.ua), model: m?.model || '', appVersion: m?.appVersion || '',
     tz, tzKnown: !!(m && Number.isFinite(m.tz)) || Number.isFinite(u.tz),
-    todayMin: mins(todayMs), periodMin: mins(recentMs), sessions: recent.length,
-    avgSessionMin: recent.length ? Math.round(recentMs / recent.length / 6000) / 10 : 0,
+    todayMin: mins(todayMs), todaySessions: todayList.length, periodMin: mins(recentMs), sessions: recent.length,
+    avgSessionMin: recent.length ? mins(recentMs / recent.length) : 0,
     perActiveDayMin: activeDays ? mins(recentMs / activeDays) : 0, activeDays,
     lastSeen: u.last || 0, verifiedAt: m?.verifiedAt || 0,
     ai: aiOf((use || aiUse(R))[code]),
@@ -355,23 +357,26 @@ function summary(code, R, use) {
 function overview(R) {
   const codes = new Set([...Object.keys(usage), ...Object.keys(state.members)]);
   const use = aiUse(R);
-  const users = [...codes].map((c) => summary(c, R, use)).filter((s) => s.member || s.email || s.periodMin > 0 || (s.lastSeen >= R.from && s.lastSeen < R.to));
+  const users = [...codes].map((c) => summary(c, R, use)).filter((s) => s.member || s.email || s.sessions > 0 || (s.lastSeen >= R.from && s.lastSeen < R.to));
   users.sort((a, b) => b.periodMin - a.periodMin || b.lastSeen - a.lastSeen);
   // Hours of the day (each person's own clock) and weekdays, in minutes.
   const hours = Array(24).fill(0), hoursPeople = Array.from({ length: 24 }, () => new Set());
   const weekdays = Array(7).fill(0);
-  const lengths = { '<5': 0, '5-15': 0, '15-30': 0, '30-60': 0, '60+': 0 };
+  const lengths = { '<1': 0, '1-3': 0, '3-5': 0, '5-15': 0, '15-30': 0, '30+': 0 };
   for (const [code, u] of Object.entries(usage)) {
     const tz = tzOf(code);
     for (const x of u.sessions) {
       if (!inR(x, R)) continue;
-      // spread the session's minutes over the hours it covers
-      for (let t = x.s; t < x.s + lenOf(x); t += 60000) {
-        const h = hourOf(t, tz); hours[h] += 1; hoursPeople[h].add(code);
-        weekdays[new Date(t + tz * 60000).getUTCDay()] += 1;
+      // spread the session's time (to the second) over the hours it covers
+      hoursPeople[hourOf(x.s, tz)].add(code);
+      for (let t = x.s; t < x.e;) {
+        const next = Math.min(x.e, (Math.floor((t + tz * 60000) / 3600000) + 1) * 3600000 - tz * 60000);
+        const h = hourOf(t, tz); hours[h] += (next - t) / 60000; hoursPeople[h].add(code);
+        weekdays[new Date(t + tz * 60000).getUTCDay()] += (next - t) / 60000;
+        t = next;
       }
       const l = lenOf(x) / 60000;
-      lengths[l < 5 ? '<5' : l < 15 ? '5-15' : l < 30 ? '15-30' : l < 60 ? '30-60' : '60+']++;
+      lengths[l < 1 ? '<1' : l < 3 ? '1-3' : l < 5 ? '3-5' : l < 15 ? '5-15' : l < 30 ? '15-30' : '30+']++;
     }
   }
   const members = users.filter((u) => u.member);
@@ -391,7 +396,7 @@ function overview(R) {
     gate: state.gate, days: R.days, from: R.from, to: R.to, custom: !!R.custom, now: now(),
     totals: {
       members: Object.values(state.members).filter((m) => m.ok).length,
-      activeToday: users.filter((u) => u.todayMin > 0).length,
+      activeToday: users.filter((u) => u.todaySessions > 0).length,
       minutesToday: users.reduce((a, u) => a + u.todayMin, 0),
       minutesPeriod: users.reduce((a, u) => a + u.periodMin, 0),
       notSignedIn: users.filter((u) => !u.member).length,
@@ -415,9 +420,9 @@ function detail(code, R) {
   }
   return {
     ...summary(code, R),
-    days: Object.values(byDay).map((d) => ({ ...d, minutes: Math.round(d.minutes) })).sort((a, b) => (a.date < b.date ? 1 : -1)),
+    days: Object.values(byDay).map((d) => ({ ...d, minutes: Math.round(d.minutes * 60) / 60 })).sort((a, b) => (a.date < b.date ? 1 : -1)),
     list: u.sessions.filter((x) => inR(x, R)).slice(-500).reverse()
-      .map((x) => ({ s: x.s, e: x.e, min: Math.round(lenOf(x) / 6000) / 10, pings: x.n })),
+      .map((x) => ({ s: x.s, e: x.e, min: mins(lenOf(x)), pings: x.n })),
   };
 }
 
