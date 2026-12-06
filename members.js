@@ -313,7 +313,12 @@ function nameHint(code) {
 }
 
 // AI use per phone (from costs.js), split by section.
-function aiUse(days) { try { return require('./costs').deviceUse(days); } catch { return {}; } }
+// R = the period shown: { from, to } in ms (to = end, not included), days = its length.
+const inR = (x, R) => x.e >= R.from && x.s < R.to;
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+function aiUse(R) {
+  try { return R.custom ? require('./costs').deviceUse(isoDay(R.from), isoDay(R.to - 1)) : require('./costs').deviceUse(R.days); } catch { return {}; }
+}
 const aiName = (id) => { try { return require('./costs').activityName(id); } catch { return id; } };
 function aiOf(use) {
   const acts = Object.entries(use?.acts || {}).map(([id, r]) => ({ id, name: aiName(id), calls: r.calls, usd: r.usd, minutes: r.minutes }))
@@ -321,10 +326,10 @@ function aiOf(use) {
   return { usd: use?.total || 0, older: use?.older || 0, calls: acts.reduce((a, x) => a + x.calls, 0), acts };
 }
 
-function summary(code, days, use) {
+function summary(code, R, use) {
   const tz = tzOf(code), u = usage[code] || { sessions: [] }, m = state.members[code];
-  const today = dayKey(now(), tz), cut = now() - days * 86400000;
-  const recent = u.sessions.filter((x) => x.e >= cut);
+  const today = dayKey(now(), tz);
+  const recent = u.sessions.filter((x) => inR(x, R));
   const todayMs = u.sessions.filter((x) => dayKey(x.s, tz) === today).reduce((a, x) => a + lenOf(x), 0);
   const recentMs = recent.reduce((a, x) => a + lenOf(x), 0);
   const activeDays = new Set(recent.map((x) => dayKey(x.s, tz))).size;
@@ -340,23 +345,23 @@ function summary(code, days, use) {
     avgSessionMin: recent.length ? Math.round(recentMs / recent.length / 6000) / 10 : 0,
     perActiveDayMin: activeDays ? mins(recentMs / activeDays) : 0, activeDays,
     lastSeen: u.last || 0, verifiedAt: m?.verifiedAt || 0,
-    ai: aiOf((use || aiUse(days))[code]),
+    ai: aiOf((use || aiUse(R))[code]),
   };
 }
 
-function overview(days) {
+function overview(R) {
   const codes = new Set([...Object.keys(usage), ...Object.keys(state.members)]);
-  const use = aiUse(days);
-  const users = [...codes].map((c) => summary(c, days, use)).filter((s) => s.member || s.email || s.periodMin > 0 || s.lastSeen > now() - days * 86400000);
+  const use = aiUse(R);
+  const users = [...codes].map((c) => summary(c, R, use)).filter((s) => s.member || s.email || s.periodMin > 0 || (s.lastSeen >= R.from && s.lastSeen < R.to));
   users.sort((a, b) => b.periodMin - a.periodMin || b.lastSeen - a.lastSeen);
   // Hours of the day (each person's own clock) and weekdays, in minutes.
   const hours = Array(24).fill(0), hoursPeople = Array.from({ length: 24 }, () => new Set());
-  const weekdays = Array(7).fill(0), cut = now() - days * 86400000;
+  const weekdays = Array(7).fill(0);
   const lengths = { '<5': 0, '5-15': 0, '15-30': 0, '30-60': 0, '60+': 0 };
   for (const [code, u] of Object.entries(usage)) {
     const tz = tzOf(code);
     for (const x of u.sessions) {
-      if (x.e < cut) continue;
+      if (!inR(x, R)) continue;
       // spread the session's minutes over the hours it covers
       for (let t = x.s; t < x.s + lenOf(x); t += 60000) {
         const h = hourOf(t, tz); hours[h] += 1; hoursPeople[h].add(code);
@@ -380,7 +385,7 @@ function overview(days) {
   return {
     ai: { sections: Object.values(sec).sort((a, b) => b.calls - a.calls), older: aiOlder,
       usd: users.reduce((a, u) => a + u.ai.usd, 0), calls: users.reduce((a, u) => a + u.ai.calls, 0) },
-    gate: state.gate, days, now: now(),
+    gate: state.gate, days: R.days, from: R.from, to: R.to, custom: !!R.custom, now: now(),
     totals: {
       members: Object.values(state.members).filter((m) => m.ok).length,
       activeToday: users.filter((u) => u.todayMin > 0).length,
@@ -395,20 +400,20 @@ function overview(days) {
   };
 }
 
-function detail(code, days) {
-  const tz = tzOf(code), u = usage[code] || { sessions: [] }, cut = now() - days * 86400000;
+function detail(code, R) {
+  const tz = tzOf(code), u = usage[code] || { sessions: [] };
   const byDay = {};
   for (const x of u.sessions) {
-    if (x.e < cut) continue;
+    if (!inR(x, R)) continue;
     const d = dayKey(x.s, tz);
     (byDay[d] = byDay[d] || { date: d, minutes: 0, sessions: 0, first: x.s, last: x.e });
     byDay[d].minutes += lenOf(x) / 60000; byDay[d].sessions++;
     byDay[d].first = Math.min(byDay[d].first, x.s); byDay[d].last = Math.max(byDay[d].last, x.e);
   }
   return {
-    ...summary(code, days),
+    ...summary(code, R),
     days: Object.values(byDay).map((d) => ({ ...d, minutes: Math.round(d.minutes) })).sort((a, b) => (a.date < b.date ? 1 : -1)),
-    list: u.sessions.filter((x) => x.e >= cut).slice(-500).reverse()
+    list: u.sessions.filter((x) => inR(x, R)).slice(-500).reverse()
       .map((x) => ({ s: x.s, e: x.e, min: Math.round(lenOf(x) / 6000) / 10, pings: x.n })),
   };
 }
@@ -416,6 +421,22 @@ function detail(code, days) {
 // ------------------------------------------------------------------ admin --
 const allowed = (req) => KEY && req.params.key === KEY;
 const daysOf = (req) => Math.min(400, Math.max(1, Number(req.query.days) || 7));
+// The period: ?days=7 (the last 7 days up to now), or ?from=2026-12-01&to=2026-12-06
+// (whole days on Mosh's Abu Dhabi calendar, both days included). minDays widens
+// a preset (a person's detail shows at least 30 days).
+const ymd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T00:00:00Z')) ? s : '';
+function rangeOf(req, minDays = 1) {
+  const f = ymd(req.query.from), t = ymd(req.query.to);
+  if (f && t) {
+    let from = Date.parse(f + 'T00:00:00Z') - DEFAULT_TZ * 60000;
+    let to = Date.parse(t + 'T00:00:00Z') - DEFAULT_TZ * 60000 + 86400000;
+    if (to < from) [from, to] = [to - 86400000, from + 86400000];
+    from = Math.max(from, to - 400 * 86400000);
+    return { from, to, days: Math.round((to - from) / 86400000), custom: true };
+  }
+  const days = Math.max(minDays, daysOf(req));
+  return { from: now() - days * 86400000, to: now() + 1, days };
+}
 
 router.get('/join', (_req, res) => {
   res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'private', 'join.html'));
@@ -427,12 +448,12 @@ router.get('/members/:key', (req, res, next) => {
 });
 router.get('/api/members-admin/:key/overview', (req, res, next) => {
   if (!allowed(req)) return next();
-  res.set('Cache-Control', 'no-store').json(overview(daysOf(req)));
+  res.set('Cache-Control', 'no-store').json(overview(rangeOf(req)));
 });
 router.get('/api/members-admin/:key/user/:code', (req, res, next) => {
   if (!allowed(req)) return next();
   if (!isCode(req.params.code)) return res.status(400).json({ ok: false });
-  res.set('Cache-Control', 'no-store').json(detail(req.params.code, Math.max(daysOf(req), 30)));
+  res.set('Cache-Control', 'no-store').json(detail(req.params.code, rangeOf(req, 30)));
 });
 router.post('/api/members-admin/:key/manual', (req, res, next) => {
   if (!allowed(req)) return next();

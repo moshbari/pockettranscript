@@ -216,11 +216,13 @@ router.get('/api/costs/:key', (req, res, next) => {
 
 // AI use per phone for the members page: { code: { total, older, acts: { activity: {calls, usd, minutes} } } }
 // `older` = dollars from days before the per-section split existed (no breakdown).
-function deviceUse(daysBack) {
-  const cut = new Date(Date.now() - (daysBack - 1) * 86400000).toISOString().slice(0, 10);
+// deviceUse(7) = the last 7 days · deviceUse('2026-12-01', '2026-12-06') = those days (both included)
+function deviceUse(daysBack, toDay) {
+  const cut = typeof daysBack === 'string' ? daysBack : new Date(Date.now() - (daysBack - 1) * 86400000).toISOString().slice(0, 10);
+  const end = typeof toDay === 'string' ? toDay : '9999-12-31';
   const out = {};
   for (const [d, day] of Object.entries(store.days)) {
-    if (d < cut) continue;
+    if (d < cut || d > end) continue;
     for (const [dev, usd] of Object.entries(day.devices || {})) {
       const o = (out[dev] ||= { total: 0, older: 0, acts: {} });
       o.total += usd;
