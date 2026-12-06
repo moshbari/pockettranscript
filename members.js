@@ -268,7 +268,11 @@ router.post('/api/member/ping', (req, res) => {
   const code = String(b.deviceId || '').trim().toLowerCase();
   if (!isCode(code)) return res.status(400).json({ ok: false });
   const tz = Number(b.tz);
-  touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined, close: b.event === 'close' });
+  // Only count it as use when the app is actually open to this phone. A new
+  // app sitting on the sign-in screen pings too, and that used to show up as
+  // minutes for people who never signed in.
+  if (!state.gate || isMember(code)) touch(code, { ua: req.get('user-agent'), tz: Number.isFinite(tz) ? tz : undefined, close: b.event === 'close' });
+  else if (Number.isFinite(tz) && usage[code]) usage[code].tz = tz;
   const m = state.members[code];
   if (m && Number.isFinite(tz)) m.tz = tz;
   if (m && b.appVersion) m.appVersion = String(b.appVersion).slice(0, 30);
