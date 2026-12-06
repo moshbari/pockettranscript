@@ -155,7 +155,11 @@ function middleware(req, res, next) {
   if (!req.path.startsWith('/api/') || exempt(req.path)) return next();
   const code = codeFrom(req);
   if (!state.gate || isMember(code)) {
-    if (code) touch(code, { ua: req.get('user-agent') });
+    // Only real actions count (send a link, save, make…). Plain GETs don't:
+    // the Android app keeps refreshing its lists every 15-20 s even after it's
+    // put away, which logged 6 "hours" for a phone in a pocket. Time on screen
+    // comes from the app's own once-a-minute ping instead.
+    if (code && req.method !== 'GET') touch(code, { ua: req.get('user-agent') });
     return next();
   }
   // Locked out: NOT counted as use (it used to be, which made blocked phones
