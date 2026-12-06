@@ -441,6 +441,22 @@ router.post('/api/members-admin/:key/gate', (req, res, next) => {
   console.log('[members] server lock', state.gate ? 'ON' : 'off');
   res.json({ ok: true, gate: state.gate });
 });
+// Clear the usage log of phones that never signed in (no member record at all).
+// Signed-in members and locked ex-members are kept. The removed entries are
+// copied to /data/usage-cleared-<time>.json first, so nothing is lost for good.
+router.post('/api/members-admin/:key/clear-guests', (req, res, next) => {
+  if (!allowed(req)) return next();
+  const gone = {};
+  for (const code of Object.keys(usage)) if (!state.members[code]) gone[code] = usage[code];
+  const n = Object.keys(gone).length;
+  if (n) {
+    writeAtomic(path.join(DATA_DIR, `usage-cleared-${now()}.json`), gone);
+    for (const code of Object.keys(gone)) delete usage[code];
+    saveNow();
+  }
+  console.log('[members] cleared', n, 'not-signed-in entr' + (n === 1 ? 'y' : 'ies'));
+  res.json({ ok: true, cleared: n });
+});
 router.post('/api/members-admin/:key/signout/:code', (req, res, next) => {
   if (!allowed(req)) return next();
   delete state.members[req.params.code];
