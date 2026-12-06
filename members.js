@@ -124,7 +124,7 @@ function codeFrom(req) {
 // Not activity, and never locked: the Chrome extension's polling, other admin
 // pages, other apps' callbacks, and the sign-in itself.
 const EXEMPT = [
-  '/api/member/', '/api/members-admin/', '/api/desktop/', '/api/pair',
+  '/api/member/', '/api/members-admin/', '/api/admin/', '/api/desktop/', '/api/pair',
   '/api/costs/', '/api/reply/', '/api/community-admin/', '/api/app-versions',
   '/api/usage',            // UOM AI Coach counts posts here
 ];
