@@ -496,6 +496,30 @@ router.post('/api/admin/login', (req, res) => {
 });
 router.get('/api/admin/check/:key', (req, res) => res.json({ ok: !!KEY && req.params.key === KEY }));
 
+// One-time clean-up (6 Dec 2026): before af84690 went live (6 Dec 04:48 UTC),
+// old Android apps refreshing in the background were logged as hours of use.
+// Those sittings are long and perfectly steady (a refresh every ~15 s ≈ 4 calls
+// a minute). Remove them: before the fix, at least 60 min, 3–5 calls a minute.
+// The removed sittings are copied to /data/usage-background-<time>.json first.
+const BG_FIX_AT = Date.UTC(2026, 11, 6, 4, 48);
+router.post('/api/members-admin/:key/fix-background', (req, res, next) => {
+  if (!allowed(req)) return next();
+  const gone = {};
+  let n = 0, mins = 0;
+  for (const [code, u] of Object.entries(usage)) {
+    const keep = [];
+    for (const x of u.sessions) {
+      const len = (x.e - x.s) / 60000, rate = x.n / Math.max(1, len);
+      if (x.e < BG_FIX_AT && len >= 60 && rate >= 3 && rate <= 5) { (gone[code] ||= []).push(x); n++; mins += len; }
+      else keep.push(x);
+    }
+    u.sessions = keep;
+  }
+  if (n) { writeAtomic(path.join(DATA_DIR, `usage-background-${now()}.json`), gone); saveNow(); }
+  console.log('[members] removed', n, 'background sittings,', Math.round(mins), 'min');
+  res.json({ ok: true, removed: n, minutes: Math.round(mins), people: Object.keys(gone).length });
+});
+
 // Clear the usage log of phones that never signed in (no member record at all).
 // Signed-in members and locked ex-members are kept. The removed entries are
 // copied to /data/usage-cleared-<time>.json first, so nothing is lost for good.
