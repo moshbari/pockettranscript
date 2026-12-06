@@ -112,7 +112,7 @@
 
   <section>
     <h2>When people use the app</h2>
-    <p class="why">Minutes used in each hour of the day, by each person's own clock.</p>
+    <p class="why">Time used in each hour of the day, by each person's own clock.</p>
     <div class="bars" id="hours"></div>
     <div class="axis" id="hoursAxis"></div>
     <div class="peaks" id="peaks"></div>
@@ -120,7 +120,7 @@
 
   <section>
     <h2>How long they keep going</h2>
-    <p class="why">Each session is one sitting. It ends after 5 minutes without using the app.</p>
+    <p class="why">How long each sitting lasted. A sitting ends after 5 minutes without using the app.</p>
     <div class="rows" id="lengths"></div>
   </section>
 
@@ -131,7 +131,7 @@
 
   <section>
     <h2>People</h2>
-    <p class="why">Tap a person for each day and every session.</p>
+    <p class="why">Tap a person to see each day and every sitting.</p>
     <div class="search">
       <input id="q" placeholder="Search name, email or code" autocomplete="off">
       <select id="who"><option value="all">Everyone</option><option value="members">Members</option><option value="not">Not signed in</option></select>
@@ -167,6 +167,14 @@
       <li><b>Today</b> means today on your Abu Dhabi calendar, from midnight to midnight. The dates you pick in <b>Custom</b> work the same way.</li>
       <li><b>The big number next to a name</b> is their time in the period you picked at the top. The small line under it says which period. On 7, 30 or 90 days it also shows how much of that was today.</li>
       <li><b>When people use the app</b> shows hours on each person's own clock, so you can see when they are free.</li>
+    </ul>
+    <h3>🔢 The other numbers</h3>
+    <ul>
+      <li><b>Used it today</b> = how many people had at least one sitting today.</li>
+      <li><b>Per member, on days they use it</b> = on a day when a member uses the app, how long they use it, on average.</li>
+      <li><b>Sittings</b> = how many times they came back to the app. <b>Avg</b> = how long one sitting lasts, on average.</li>
+      <li><b>Days active</b> = on how many different days they used the app.</li>
+      <li><b>How long they keep going</b> sorts every sitting by its length: under 1 minute, 1–3 minutes, and so on.</li>
     </ul>
     <h3>🤖 AI use</h3>
     <ul>
@@ -305,7 +313,7 @@ function renderUsers() {
         </div>
         <div class="mins"><b>${hm(u.periodMin)}</b><div class="note">${days === 1 && !isCustom() ? 'today' : esc(periodLabel()) + (isCustom() ? '' : ' · today ' + hm(u.todayMin))}</div></div>
       </div>
-      <div class="meta"><span>${u.sessions} sessions</span><span>avg ${hm(u.avgSessionMin)}</span><span>${u.activeDays} days active</span><span>${esc(u.platform)}${u.appVersion ? ' ' + esc(u.appVersion) : ''}</span><span>seen ${ago(u.lastSeen)}</span></div>
+      <div class="meta"><span>${u.sessions} ${u.sessions === 1 ? 'sitting' : 'sittings'}</span><span>avg ${hm(u.avgSessionMin)}</span><span>${u.activeDays} days active</span><span>${esc(u.platform)}${u.appVersion ? ' ' + esc(u.appVersion) : ''}</span><span>seen ${ago(u.lastSeen)}</span></div>
       ${u.ai && u.ai.calls ? `<div class="meta"><span>🤖 AI: ${u.ai.acts.map((a) => `${esc(aiShort(a))} ${a.calls}`).join(' · ')} · ${money(u.ai.usd)}</span></div>` : ''}
       ${openCode === u.code ? '<div class="detail" id="detail">Loading…</div>' : ''}
     </div>`).join('') : '<div class="empty">No one matches.</div>';
@@ -324,7 +332,7 @@ async function loadDetail(code) {
     <h3>AI use (${periodLabel(30)})</h3>
     ${d.ai && d.ai.acts.length ? aiTable(d.ai.acts, false) : '<p class="note">No AI use split by section yet.</p>'}
     ${d.ai && d.ai.older > 0.005 ? `<p class="note">Plus ${money(d.ai.older)} from before 6 Dec, no section noted.</p>` : ''}
-    <h3>Every session</h3>
+    <h3>Every sitting</h3>
     ${d.list.length ? `<table><tr><th>When</th><th>Until</th><th class="n">Length</th></tr>${d.list.map((x) => `<tr><td>${theirTime(x.s, d.tz, true)}</td><td>${theirTime(x.e, d.tz)}</td><td class="n">${hm(x.min)}</td></tr>`).join('')}</table>` : '<p class="note">None.</p>'}
     ${d.member ? `<p style="margin-top:12px"><button class="act ghost" data-signout="${d.code}">Sign this phone out</button></p>` : ''}`;
 }
