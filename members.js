@@ -150,8 +150,8 @@ function isMember(code) {
   return !!(code && state.members[code] && state.members[code].ok);
 }
 
-// Automatic list refreshes (Transcripts, Saved, To-RANT lists): not activity.
-const POLLS = new Set(['/api/status', '/api/saved', '/api/live-react/queue']);
+// Automatic list refreshes (Transcripts, Saved lists): not activity. (The RANT list lives on the video-processor server, not here.)
+const POLLS = new Set(['/api/status', '/api/saved']);
 const isPoll = (req) => req.method === 'GET' && POLLS.has(req.path.replace(/\/+$/, ''));
 
 // Mounted before every other route (after express.json).
