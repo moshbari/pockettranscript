@@ -312,7 +312,16 @@ function nameHint(code) {
   try { return require('./create').nameOf(code) || ''; } catch { return ''; }
 }
 
-function summary(code, days) {
+// AI use per phone (from costs.js), split by section.
+function aiUse(days) { try { return require('./costs').deviceUse(days); } catch { return {}; } }
+const aiName = (id) => { try { return require('./costs').activityName(id); } catch { return id; } };
+function aiOf(use) {
+  const acts = Object.entries(use?.acts || {}).map(([id, r]) => ({ id, name: aiName(id), calls: r.calls, usd: r.usd, minutes: r.minutes }))
+    .sort((a, b) => b.calls - a.calls);
+  return { usd: use?.total || 0, older: use?.older || 0, calls: acts.reduce((a, x) => a + x.calls, 0), acts };
+}
+
+function summary(code, days, use) {
   const tz = tzOf(code), u = usage[code] || { sessions: [] }, m = state.members[code];
   const today = dayKey(now(), tz), cut = now() - days * 86400000;
   const recent = u.sessions.filter((x) => x.e >= cut);
@@ -331,12 +340,14 @@ function summary(code, days) {
     avgSessionMin: recent.length ? Math.round(recentMs / recent.length / 6000) / 10 : 0,
     perActiveDayMin: activeDays ? mins(recentMs / activeDays) : 0, activeDays,
     lastSeen: u.last || 0, verifiedAt: m?.verifiedAt || 0,
+    ai: aiOf((use || aiUse(days))[code]),
   };
 }
 
 function overview(days) {
   const codes = new Set([...Object.keys(usage), ...Object.keys(state.members)]);
-  const users = [...codes].map((c) => summary(c, days)).filter((s) => s.member || s.email || s.periodMin > 0 || s.lastSeen > now() - days * 86400000);
+  const use = aiUse(days);
+  const users = [...codes].map((c) => summary(c, days, use)).filter((s) => s.member || s.email || s.periodMin > 0 || s.lastSeen > now() - days * 86400000);
   users.sort((a, b) => b.periodMin - a.periodMin || b.lastSeen - a.lastSeen);
   // Hours of the day (each person's own clock) and weekdays, in minutes.
   const hours = Array(24).fill(0), hoursPeople = Array.from({ length: 24 }, () => new Set());
@@ -356,7 +367,19 @@ function overview(days) {
     }
   }
   const members = users.filter((u) => u.member);
+  // AI use by section, across everyone on the list.
+  const sec = {};
+  let aiOlder = 0;
+  for (const u of users) {
+    aiOlder += u.ai.older;
+    for (const a of u.ai.acts) {
+      const t = (sec[a.id] ||= { id: a.id, name: a.name, calls: 0, usd: 0, minutes: 0, people: 0 });
+      t.calls += a.calls; t.usd += a.usd; t.minutes += a.minutes; t.people++;
+    }
+  }
   return {
+    ai: { sections: Object.values(sec).sort((a, b) => b.calls - a.calls), older: aiOlder,
+      usd: users.reduce((a, u) => a + u.ai.usd, 0), calls: users.reduce((a, u) => a + u.ai.calls, 0) },
     gate: state.gate, days, now: now(),
     totals: {
       members: Object.values(state.members).filter((m) => m.ok).length,

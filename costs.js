@@ -116,7 +116,13 @@ function track(activity, { model, usage, minutes = 0, device = '' } = {}) {
     row.outTok += u.completion_tokens ?? u.output_tokens ?? 0;
     row.minutes += minutes;
     row.usd += usd;
-    if (device) day.devices[device] = (day.devices[device] || 0) + usd;
+    if (device) {
+      day.devices[device] = (day.devices[device] || 0) + usd;
+      // Per phone, per section (since 6 Dec 2026), for the members page.
+      const da = ((day.devActs ||= {})[device] ||= {});
+      const r2 = (da[activity] ||= { calls: 0, usd: 0, minutes: 0 });
+      r2.calls += 1; r2.usd += usd; r2.minutes += minutes;
+    }
     if (!priceFor(model)) console.warn(`[costs] no price for model "${model}" (${activity}); counted as $0`);
     prune();
     save();
@@ -208,4 +214,31 @@ router.get('/api/costs/:key', (req, res, next) => {
   res.set('Cache-Control', 'no-store').json(report(Math.min(400, Math.max(1, Number(req.query.days) || 7))));
 });
 
-module.exports = { track, router, dollars };
+// AI use per phone for the members page: { code: { total, older, acts: { activity: {calls, usd, minutes} } } }
+// `older` = dollars from days before the per-section split existed (no breakdown).
+function deviceUse(daysBack) {
+  const cut = new Date(Date.now() - (daysBack - 1) * 86400000).toISOString().slice(0, 10);
+  const out = {};
+  for (const [d, day] of Object.entries(store.days)) {
+    if (d < cut) continue;
+    for (const [dev, usd] of Object.entries(day.devices || {})) {
+      const o = (out[dev] ||= { total: 0, older: 0, acts: {} });
+      o.total += usd;
+    }
+    for (const [dev, acts] of Object.entries(day.devActs || {})) {
+      const o = (out[dev] ||= { total: 0, older: 0, acts: {} });
+      for (const [a, r] of Object.entries(acts)) {
+        const t = (o.acts[a] ||= { calls: 0, usd: 0, minutes: 0 });
+        t.calls += r.calls; t.usd += r.usd; t.minutes += r.minutes;
+      }
+    }
+  }
+  for (const o of Object.values(out)) {
+    const split = Object.values(o.acts).reduce((a, r) => a + r.usd, 0);
+    o.older = Math.max(0, o.total - split);
+  }
+  return out;
+}
+const activityName = (id) => ACTIVITIES[id]?.name || id;
+
+module.exports = { track, router, dollars, deviceUse, activityName };

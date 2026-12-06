@@ -1339,7 +1339,7 @@ function authorFromUrl(url) {
 }
 
 // A short name for the post from its words (the post's own language).
-async function aiTitle(words) {
+async function aiTitle(words, device = '') {
   if (!OCR_KEY || !words || words.length < 30) return '';
   try {
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -1353,7 +1353,7 @@ async function aiTitle(words) {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return '';
-    track('auto_title', { model: data.model || OCR_MODEL, usage: data.usage });
+    track('auto_title', { model: data.model || OCR_MODEL, usage: data.usage, device });
     const t = squash(String(data.choices?.[0]?.message?.content || '')).replace(/^["“'`]+|["”'`.]+$/g, '');
     return t.length >= 3 && t.length <= 90 ? t : '';
   } catch { return ''; }
@@ -1379,7 +1379,7 @@ async function keepThumb(it, imageUrl) {
 const GENERIC_TITLE = /^(Post|Video) on |^Saved screenshot$|^Post by .{1,60} on (Facebook|Instagram|LinkedIn|Threads|X|TikTok)$|^$/;
 const FILL_VERSION = 2;
 
-async function fillSaved(it) {
+async function fillSaved(it, owner = '') {
   const url = it.url;
   let author = '', title = '', words = '', image = '';
   try {
@@ -1414,7 +1414,7 @@ async function fillSaved(it) {
   // The words the app shared along with the link (Instagram/TikTok captions).
   if (!words && it.caption && it.caption.length >= 25) words = it.caption;
   if (words && !it.text) it.text = words;
-  if (!title && words) title = (await aiTitle(words)) || words.slice(0, 80).replace(/\s+\S*$/, '') + (words.length > 80 ? '…' : '');
+  if (!title && words) title = (await aiTitle(words, owner)) || words.slice(0, 80).replace(/\s+\S*$/, '') + (words.length > 80 ? '…' : '');
   author = squash(author || authorFromUrl(url)).slice(0, 60);
   if (author) it.author = author;
   const where = siteLabel(it.site);
@@ -1446,13 +1446,13 @@ async function refillOldSaved() {
   console.log('[saved] older items named');
 }
 
-async function readSavedShots(it, images) {
+async function readSavedShots(it, images, owner = '') {
   try {
-    it.text = await readScreenshots(images);
+    it.text = await readScreenshots(images, owner);
     const first = (it.text.split('\n')[0] || '').trim();
     const author = first.length < 60 && !/^\[Picture/.test(first) ? first : '';
     if (author) it.author = author;
-    const topic = await aiTitle(author ? it.text.slice(first.length) : it.text);
+    const topic = await aiTitle(author ? it.text.slice(first.length) : it.text, owner);
     if (!it.title && topic) it.title = author ? `${author}: ${topic}` : topic;
     if (!it.title && author) it.title = `Post by ${author}`;
   } catch (e) {
@@ -1516,7 +1516,7 @@ app.post('/api/saved', (req, res) => {
   savedItems.set(owner, list);
   save();
   res.json({ ok: true, item: savedSummary(it) });
-  if (images.length) readSavedShots(it, images); else fillSaved(it);
+  if (images.length) readSavedShots(it, images, owner); else fillSaved(it, owner);
 });
 
 app.get('/api/saved', (req, res) => {
