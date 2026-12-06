@@ -150,16 +150,20 @@ function isMember(code) {
   return !!(code && state.members[code] && state.members[code].ok);
 }
 
+// Automatic list refreshes (Transcripts, Saved, To-RANT lists): not activity.
+const POLLS = new Set(['/api/status', '/api/saved', '/api/live-react/queue']);
+const isPoll = (req) => req.method === 'GET' && POLLS.has(req.path.replace(/\/+$/, ''));
+
 // Mounted before every other route (after express.json).
 function middleware(req, res, next) {
   if (!req.path.startsWith('/api/') || exempt(req.path)) return next();
   const code = codeFrom(req);
   if (!state.gate || isMember(code)) {
-    // Only real actions count (send a link, save, make…). Plain GETs don't:
-    // the Android app keeps refreshing its lists every 15-20 s even after it's
-    // put away, which logged 6 "hours" for a phone in a pocket. Time on screen
-    // comes from the app's own once-a-minute ping instead.
-    if (code && req.method !== 'GET') touch(code, { ua: req.get('user-agent') });
+    // The automatic list refreshes don't count: Android (2.34 and older) keeps
+    // refreshing these every 15-20 s even after the app is put away, which
+    // logged 6 "hours" for a phone in a pocket. Everything else still counts
+    // (old apps have no once-a-minute ping, so their real use shows only here).
+    if (code && !isPoll(req)) touch(code, { ua: req.get('user-agent') });
     return next();
   }
   // Locked out: NOT counted as use (it used to be, which made blocked phones
