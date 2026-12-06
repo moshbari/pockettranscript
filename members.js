@@ -328,11 +328,14 @@ function aiOf(use) {
 
 function summary(code, R, use) {
   const tz = tzOf(code), u = usage[code] || { sessions: [] }, m = state.members[code];
-  const today = dayKey(now(), tz);
+  // "Today" and days are on Mosh's Abu Dhabi calendar for everyone, so every
+  // number on the page means the same day. (Hours of the day stay on each
+  // person's own clock: that's what shows when they are free.)
+  const today = dayKey(now(), DEFAULT_TZ);
   const recent = u.sessions.filter((x) => inR(x, R));
-  const todayMs = u.sessions.filter((x) => dayKey(x.s, tz) === today).reduce((a, x) => a + lenOf(x), 0);
+  const todayMs = u.sessions.filter((x) => dayKey(x.s, DEFAULT_TZ) === today).reduce((a, x) => a + lenOf(x), 0);
   const recentMs = recent.reduce((a, x) => a + lenOf(x), 0);
-  const activeDays = new Set(recent.map((x) => dayKey(x.s, tz))).size;
+  const activeDays = new Set(recent.map((x) => dayKey(x.s, DEFAULT_TZ))).size;
   return {
     code, short: code.slice(0, 6),
     member: isMember(code),
@@ -405,7 +408,7 @@ function detail(code, R) {
   const byDay = {};
   for (const x of u.sessions) {
     if (!inR(x, R)) continue;
-    const d = dayKey(x.s, tz);
+    const d = dayKey(x.s, DEFAULT_TZ);
     (byDay[d] = byDay[d] || { date: d, minutes: 0, sessions: 0, first: x.s, last: x.e });
     byDay[d].minutes += lenOf(x) / 60000; byDay[d].sessions++;
     byDay[d].first = Math.min(byDay[d].first, x.s); byDay[d].last = Math.max(byDay[d].last, x.e);

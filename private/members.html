@@ -73,6 +73,9 @@
   .note { color:var(--mute); font-size:13px; }
   .err { color:var(--bad); font-size:13px; }
   .empty { color:var(--mute); text-align:center; padding:20px 0; }
+  .how h3 { margin:14px 0 4px; font-size:15px; }
+  .how ul { margin:0; padding-left:20px; }
+  .how li { margin:6px 0; font-size:14px; line-height:1.5; }
 </style>
 </head>
 <body>
@@ -148,7 +151,33 @@
     <div class="err" id="mErr"></div>
     <div id="manual"></div>
   </section>
-  <p class="note" style="text-align:center">Before the app update, minutes come only from what the app asks the server. Updated apps report every minute on screen, so they're exact.</p>
+  <section class="how">
+    <h2>How these numbers are counted</h2>
+    <h3>⏱️ Time</h3>
+    <ul>
+      <li><b>A sitting</b> starts when someone uses the app. If they stop for more than 5 minutes, that sitting ends. When they come back, a new sitting starts.</li>
+      <li><b>Minutes</b> = from the first thing they did to the last thing they did in that sitting. A tiny sitting still counts as 1 minute.</li>
+      <li><b>New apps</b> (iPhone 1.0.13 and up, Android 2.37 and up) tell us once a minute while the app is open on the screen. So their time is exact.</li>
+      <li><b>Old apps</b> can't do that. For them we only count when they do something: get a transcript, open one, save, write a post. So old apps may show a little less time than real.</li>
+      <li><b>Not counted:</b> the app checking for new things by itself in the background, and phones that are not signed in.</li>
+    </ul>
+    <h3>📅 Days</h3>
+    <ul>
+      <li><b>Today</b> means today on your Abu Dhabi calendar, from midnight to midnight. The dates you pick in <b>Custom</b> work the same way.</li>
+      <li><b>The big number next to a name</b> is their time in the period you picked at the top. The small line under it says which period. On 7, 30 or 90 days it also shows how much of that was today.</li>
+      <li><b>When people use the app</b> shows hours on each person's own clock, so you can see when they are free.</li>
+    </ul>
+    <h3>🤖 AI use</h3>
+    <ul>
+      <li>One <b>use</b> = one time the app's AI did a job for someone, like writing a post or reading screenshots.</li>
+      <li><b>Cost</b> = what OpenAI charges us for it.</li>
+      <li><b>Not counted:</b> prompts people send to their own ChatGPT or Claude (free to us), and RANT voice typing and captions.</li>
+    </ul>
+    <h3>⚠️ Before 6 Dec 2026</h3>
+    <ul>
+      <li>Numbers from 4 and 5 Dec are less exact. Some background time was wrongly counted then and has been cleaned up. AI use from before 6 Dec has no section.</li>
+    </ul>
+  </section>
 </main>
 <script>
 (() => {
@@ -156,11 +185,14 @@ const KEY = location.pathname.split('/').filter(Boolean)[1];
 const API = '/api/members-admin/' + KEY;
 let days = 7, from = '', to = '', data = null, openCode = null;   // from/to set = a custom range
 const isCustom = () => !!(from && to);
-const fmtDay = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const periodQ = (minDays) => isCustom() ? 'from=' + from + '&to=' + to : 'days=' + Math.max(days, minDays || 1);
-const periodLabel = (minDays) => isCustom() ? (from === to ? fmtDay(from) : fmtDay(from) + ' – ' + fmtDay(to)) : Math.max(days, minDays || 1) === 1 ? 'today' : 'last ' + Math.max(days, minDays || 1) + ' days';
-// today on Mosh's (Abu Dhabi) calendar, as YYYY-MM-DD
+// a day on Mosh's (Abu Dhabi) calendar, as YYYY-MM-DD
 const adDay = (ms) => new Date(ms + 240 * 60000).toISOString().slice(0, 10);
+const fmtDay = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const periodQ = (minDays) => isCustom() ? 'from=' + from + '&to=' + to
+  : days === 1 && !minDays ? 'from=' + adDay(Date.now()) + '&to=' + adDay(Date.now())
+  : 'days=' + Math.max(days, minDays || 1);
+const periodLabel = (minDays) => isCustom() ? (from === to ? fmtDay(from) : fmtDay(from) + ' – ' + fmtDay(to)) : Math.max(days, minDays || 1) === 1 ? 'today' : 'last ' + Math.max(days, minDays || 1) + ' days';
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = (m) => m >= 60 ? Math.floor(m / 60) + 'h ' + String(Math.round(m % 60)).padStart(2, '0') + 'm' : Math.round(m) + 'm';
@@ -264,7 +296,7 @@ function renderUsers() {
           <div class="nm">${esc(u.name || u.hint || 'Not signed in')} ${u.member ? `<span class="pill ok">${u.source === 'manual' ? esc(u.program || 'own list') : 'buyer'}</span>` : u.lockedWhy ? '<span class="pill bad">locked</span>' : '<span class="pill warn">not signed in</span>'}</div>
           <div class="em">${esc(u.email || 'code ' + u.short + '…')}</div>
         </div>
-        <div class="mins"><b>${hm(u.periodMin)}</b><div class="note">today ${hm(u.todayMin)}</div></div>
+        <div class="mins"><b>${hm(u.periodMin)}</b><div class="note">${days === 1 && !isCustom() ? 'today' : esc(periodLabel()) + (isCustom() ? '' : ' · today ' + hm(u.todayMin))}</div></div>
       </div>
       <div class="meta"><span>${u.sessions} sessions</span><span>avg ${hm(u.avgSessionMin)}</span><span>${u.activeDays} days active</span><span>${esc(u.platform)}${u.appVersion ? ' ' + esc(u.appVersion) : ''}</span><span>seen ${ago(u.lastSeen)}</span></div>
       ${u.ai && u.ai.calls ? `<div class="meta"><span>🤖 AI: ${u.ai.acts.map((a) => `${esc(aiShort(a))} ${a.calls}`).join(' · ')} · ${money(u.ai.usd)}</span></div>` : ''}
@@ -279,7 +311,7 @@ async function loadDetail(code) {
   if (!el) return;
   const dmax = Math.max(1, ...d.days.map((x) => x.minutes));
   el.innerHTML = `
-    <div class="note">Times are on their clock (${tzText(d.tz)}${d.tzKnown ? '' : ', guessed until their app updates'}). Code ${d.code}${d.model ? ' · ' + esc(d.model) : ''}${d.courses.length ? ' · ' + esc(d.courses.join(', ')) : ''}${d.lockedWhy ? ' · locked: ' + esc(d.lockedWhy) : ''}</div>
+    <div class="note">Days are your Abu Dhabi days. Session times below are on their clock (${tzText(d.tz)}${d.tzKnown ? '' : ', guessed until their app updates'}). Code ${d.code}${d.model ? ' · ' + esc(d.model) : ''}${d.courses.length ? ' · ' + esc(d.courses.join(', ')) : ''}${d.lockedWhy ? ' · locked: ' + esc(d.lockedWhy) : ''}</div>
     <h3>Each day (${periodLabel(30)})</h3>
     ${d.days.length ? `<div class="rows">${d.days.map((x) => `<div class="r"><span class="k">${new Date(x.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span><div class="track"><div class="fill" style="width:${x.minutes / dmax * 100}%"></div></div><span class="v">${hm(x.minutes)}</span></div>`).join('')}</div>` : '<p class="note">No use yet.</p>'}
     <h3>AI use (${periodLabel(30)})</h3>
