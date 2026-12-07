@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Content Inspiration</title>
+<meta name="description" content="Channels and pages picked for you. Open one, pick a video, turn it into your own post.">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .stack{display:flex;flex-direction:column;gap:14px}
+  h1{font-size:21px;letter-spacing:-.02em;margin:0 0 8px}
+  .steps{margin-top:2px}
+  .chips{display:flex;gap:8px;overflow-x:auto}
+  .chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink-dim);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .chip.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .item{display:flex;flex-direction:column;gap:12px}
+  .head{display:flex;gap:12px;align-items:center}
+  .pic{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;background:var(--card-2);display:grid;place-items:center;font-weight:700;font-size:21px;color:var(--accent)}
+  .who{flex:1;min-width:0}
+  .who h2{font-size:17px;line-height:1.3;margin:0;overflow-wrap:anywhere}
+  .who a{color:var(--accent);font-size:14px;overflow-wrap:anywhere}
+  .site{font-size:12.5px;color:var(--ink-faint)}
+  .note{margin:0;font-size:14.5px;color:var(--ink-dim);white-space:pre-wrap;overflow-wrap:anywhere}
+  .acts{display:flex;gap:8px}
+  .acts .btn{flex:1;text-align:center;text-decoration:none;padding:11px 10px;font-size:14.5px}
+  .own{display:flex;gap:18px;justify-content:flex-end}
+  .own .linkbtn{padding:6px 0}
+  textarea.text-input{display:block;min-height:84px;resize:vertical;margin-bottom:10px}
+  .small{font-size:13.5px;color:var(--ink-faint);line-height:1.55;margin:0}
+  .said{font-size:14px;margin:10px 0 0;color:var(--ink-dim);white-space:pre-line}
+  details summary{cursor:pointer;font-size:14px;color:var(--ink-dim)}
+  details[open] summary{margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand"><a href="/app" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:9px"><span class="logo">▶</span><span>Content Inspiration</span></a></div>
+</header>
+
+<main class="screen">
+
+  <div id="needCode" class="card hidden">
+    <span class="label">Your code</span>
+    <p class="small" style="margin-bottom:10px">Paste your code (Get Transcript app ▸ Settings ▸ Your code).</p>
+    <form id="codeForm" class="input-row">
+      <input id="codeInput" class="text-input" aria-label="Your code" placeholder="Paste your code" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn btn-primary" type="submit">Open</button>
+    </form>
+    <p id="codeErr" class="error hidden"></p>
+  </div>
+
+  <div id="page" class="hidden stack">
+    <div class="card intro">
+      <h1>Never run out of content ideas</h1>
+      <ol class="steps">
+        <li>Open one of these channels or pages. On YouTube, go to <b>Shorts</b>.</li>
+        <li>Pick a video you like.</li>
+        <li>Tap <b>Share</b>, then <b>Get Transcript</b>, and turn it into your own thread post.</li>
+      </ol>
+    </div>
+
+    <form id="addBox" class="card hidden">
+      <label class="label" for="addText">Add channels or pages</label>
+      <textarea id="addText" class="text-input" placeholder="Paste a link, or a whole chat with many links" autocapitalize="off" spellcheck="false"></textarea>
+      <button id="addGo" class="btn btn-primary btn-lg" type="submit">Add for everyone</button>
+      <p id="addSaid" class="said hidden" role="status"></p>
+    </form>
+
+    <input id="search" class="text-input" type="search" aria-label="Search" placeholder="Search by name">
+    <div id="chips" class="chips hidden"></div>
+    <div id="list" class="stack"></div>
+    <p id="empty" class="small hidden"></p>
+
+    <details id="phoneBox" class="card hidden">
+      <summary>Add from the app on your phone too</summary>
+      <p class="small" style="margin-bottom:10px">Paste your phone's code (app ▸ Settings ▸ Your code). That phone then gets an Add button. Nobody else does.</p>
+      <form id="phoneForm" class="input-row">
+        <input id="phoneCode" class="text-input" aria-label="Your phone's code" placeholder="Your phone's code" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn btn-primary" type="submit">Allow</button>
+      </form>
+      <p id="phoneSaid" class="said hidden" role="status"></p>
+    </details>
+  </div>
+
+</main>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
+const isCode = (c) => /^[a-f0-9]{32}$/.test(c || '');
+const cleanCode = (s) => s.replace(/\s/g, '').toLowerCase();
+
+let code = cleanCode(new URLSearchParams(location.search).get('code') || '');
+if (isCode(code)) {
+  if (!isCode(store('pt.deviceId')) && !isCode(store('pt.shareCode'))) store('pt.shareCode', code);
+} else code = store('pt.deviceId') || store('pt.shareCode') || '';
+const adminKey = store('gtAdminKey') || '';   // set by /admin on Mosh's own devices
+
+let items = [], canEdit = false, site = '', editing = '', timer = null;
+
+async function api(method, path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (adminKey) headers['x-gt-admin'] = adminKey;
+  const r = await fetch(path + (isCode(code) ? '?code=' + code : ''), { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let data = {};
+  try { data = await r.json(); } catch { /* not JSON */ }
+  if (!r.ok || data.ok === false) throw new Error(data.error || `Something went wrong (${r.status}).`);
+  return data;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function link(href, cls, text) {
+  const a = el('a', cls, text);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+function say(id, text, bad) {
+  $(id).textContent = text;
+  $(id).style.color = bad ? '#fca5a5' : '';
+  $(id).classList.remove('hidden');
+}
+function initial(it) { return el('div', 'pic', (it.name.match(/[\p{L}\p{N}]/u) || ['•'])[0].toUpperCase()); }
+
+function card(it) {
+  const c = el('div', 'card item');
+  const head = el('div', 'head');
+  if (it.pic) {
+    const img = el('img', 'pic');
+    img.loading = 'lazy'; img.alt = ''; img.src = it.pic;
+    img.addEventListener('error', () => img.replaceWith(initial(it)));
+    head.append(img);
+  } else head.append(initial(it));
+  const who = el('div', 'who');
+  who.append(el('h2', '', it.name), link(it.url, '', it.link), el('div', 'site', it.reading ? `${it.site} · getting the name…` : it.site));
+  head.append(who);
+  c.append(head);
+
+  if (editing === it.id) { c.append(editor(it)); return c; }
+  if (it.note) c.append(el('p', 'note', it.note));
+
+  const acts = el('div', 'acts');
+  acts.append(link(it.url, 'btn ' + (it.shorts ? 'btn-ghost' : 'btn-primary'), it.site === 'YouTube' ? 'Open channel' : 'Open page'));
+  if (it.shorts) acts.append(link(it.shorts, 'btn btn-primary', 'Open Shorts'));
+  c.append(acts);
+
+  if (canEdit) {
+    const own = el('div', 'own');
+    const edit = el('button', 'linkbtn', 'Edit');
+    edit.type = 'button';
+    edit.addEventListener('click', () => { editing = it.id; render(); });
+    // Asks once more in place, so a slip of the thumb doesn't remove it for everyone.
+    const del = el('button', 'linkbtn', 'Remove');
+    del.type = 'button';
+    let sure = false;
+    del.addEventListener('click', async () => {
+      if (!sure) { sure = true; del.textContent = 'Tap again to remove for everyone'; setTimeout(() => { sure = false; del.textContent = 'Remove'; }, 4000); return; }
+      try { await api('DELETE', `/api/inspiration/${it.id}`); items = items.filter((x) => x.id !== it.id); render(); }
+      catch (e) { c.append(el('p', 'error', e.message)); }
+    });
+    own.append(del, edit);
+    c.append(own);
+  }
+  return c;
+}
+
+function editor(it) {
+  const f = el('form', '');
+  const name = el('input', 'text-input'); name.value = it.name; name.setAttribute('aria-label', 'Name'); name.style.marginBottom = '10px';
+  const note = el('textarea', 'text-input'); note.value = it.note; note.placeholder = 'A tip for your members (optional)'; note.setAttribute('aria-label', 'Tip for your members');
+  const acts = el('div', 'acts');
+  const cancel = el('button', 'btn btn-ghost', 'Cancel'); cancel.type = 'button';
+  cancel.addEventListener('click', () => { editing = ''; render(); });
+  const ok = el('button', 'btn btn-primary', 'Save'); ok.type = 'submit';
+  acts.append(cancel, ok);
+  f.append(name, note, acts);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    ok.disabled = true;
+    try {
+      const r = await api('PATCH', `/api/inspiration/${it.id}`, { name: name.value, note: note.value });
+      items = items.map((x) => (x.id === it.id ? r.item : x));
+      editing = ''; render();
+    } catch (err) { ok.disabled = false; f.append(el('p', 'error', err.message)); }
+  });
+  return f;
+}
+
+function render() {
+  const sites = [...new Set(items.map((it) => it.site))];
+  if (!sites.includes(site)) site = '';
+  $('chips').textContent = '';
+  $('chips').classList.toggle('hidden', sites.length < 2);
+  for (const s of ['', ...sites]) {
+    const b = el('button', 'chip' + (s === site ? ' on' : ''), s || 'All');
+    b.type = 'button';
+    b.addEventListener('click', () => { site = s; render(); });
+    $('chips').append(b);
+  }
+  const q = $('search').value.trim().toLowerCase();
+  const shown = items.filter((it) => (!site || it.site === site) && (!q || [it.name, it.link, it.note, it.site].some((t) => t.toLowerCase().includes(q))));
+  $('list').replaceChildren(...shown.map(card));
+  $('empty').textContent = items.length ? 'Nothing matches that.' : 'Nothing here yet. Check back soon.';
+  $('empty').classList.toggle('hidden', shown.length > 0);
+  $('addBox').classList.toggle('hidden', !canEdit);
+  $('phoneBox').classList.toggle('hidden', !(canEdit && adminKey));
+}
+
+async function load() {
+  clearTimeout(timer);
+  if (!isCode(code) && !adminKey) { $('needCode').classList.remove('hidden'); return; }
+  try {
+    const r = await api('GET', '/api/inspiration');
+    items = r.items; canEdit = r.canEdit;
+    $('needCode').classList.add('hidden');
+    $('page').classList.remove('hidden');
+    if (!editing) render();   // don't wipe what's being typed
+    if (items.some((it) => it.reading)) timer = setTimeout(load, 3000);
+  } catch (e) {
+    if (items.length) return;   // keep showing what we have
+    $('needCode').classList.remove('hidden');
+    $('codeErr').textContent = e.message;
+    $('codeErr').classList.remove('hidden');
+  }
+}
+
+$('search').addEventListener('input', render);
+
+$('addBox').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('addText').value.trim();
+  if (!text) return say('addSaid', 'Paste a link first.', true);
+  $('addGo').disabled = true;
+  try {
+    const r = await api('POST', '/api/inspiration', { text });
+    $('addText').value = '';
+    const lines = [];
+    if (r.added.length) lines.push(`✓ Added ${r.added.length}. Your members can see ${r.added.length === 1 ? 'it' : 'them'} now.`);
+    if (r.already.length) lines.push(`Already on the list: ${r.already.map((x) => x.name).join(', ')}`);
+    for (const s of r.skipped) lines.push(`Not added: ${s.link}\n${s.error}`);
+    say('addSaid', lines.join('\n'));
+    await load();
+  } catch (err) { say('addSaid', err.message, true); }
+  $('addGo').disabled = false;
+});
+
+$('phoneForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('POST', '/api/inspiration-editors', { code: cleanCode($('phoneCode').value) });
+    $('phoneCode').value = '';
+    say('phoneSaid', '✓ Done. Open Content inspiration in the app on that phone: the Add button is there.');
+  } catch (err) { say('phoneSaid', err.message, true); }
+});
+
+$('codeForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const c = cleanCode($('codeInput').value);
+  if (!isCode(c)) {
+    $('codeErr').textContent = "That isn't a whole code. It's 32 letters and numbers.";
+    $('codeErr').classList.remove('hidden');
+    return;
+  }
+  code = c;
+  if (!isCode(store('pt.deviceId'))) store('pt.shareCode', c);
+  $('codeErr').classList.add('hidden');
+  load();
+});
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+load();
+})();
+</script>
+</body>
+</html>

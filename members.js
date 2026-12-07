@@ -126,6 +126,7 @@ const EXEMPT = [
   '/api/member/', '/api/members-admin/', '/api/admin/', '/api/desktop/', '/api/pair',
   '/api/costs/', '/api/reply/', '/api/community-admin/', '/api/app-versions',
   '/api/usage',            // UOM AI Coach counts posts here
+  '/api/inspiration-pic/', '/api/inspiration-editors',   // public pictures; admin key checked there
 ];
 const exempt = (p) => EXEMPT.some((x) => p.startsWith(x));
 
@@ -156,6 +157,8 @@ const isPoll = (req) => req.method === 'GET' && POLLS.has(req.path.replace(/\/+$
 // Mounted before every other route (after express.json).
 function middleware(req, res, next) {
   if (!req.path.startsWith('/api/') || exempt(req.path)) return next();
+  // Mosh in his browser (signed in at /admin): no phone code needed for the list he edits.
+  if (KEY && /^\/api\/inspiration(\/|$)/.test(req.path) && req.get('x-gt-admin') === KEY) return next();
   const code = codeFrom(req);
   if (!state.gate || isMember(code)) {
     // The automatic list refreshes don't count: Android (2.34 and older) keeps

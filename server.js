@@ -1661,6 +1661,8 @@ app.use('/transcriber', require('./transcriber'));
 app.use(require('./costs').router);
 app.use(require('./reply'));
 app.use(require('./create'));
+// Channels and pages Mosh picks for everyone (inspiration.js).
+app.use(require('./inspiration')({ pageMeta, fetchVia, decodeEntities }));
 
 // The front page is the sales page; the web app lives at /app. Anything
 // shared into an old install of the web app (its share target was "/") or a
