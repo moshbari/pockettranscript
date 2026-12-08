@@ -139,11 +139,14 @@ const PACK = JSON.parse(fs.readFileSync(path.join(__dirname, 'packs-uom.json'), 
 const packText = (match) => (PACK.find((p) => match.test(p.name)) || {}).text || '';
 
 const PROMPTS = {
-  post: packText(/villain/i),
+  post: packText(/check \+ story/i),
   thread: packText(/thread/i),
   commentPost: packText(/comment on this post/i),
   commentVideo: packText(/comment on this video/i),
 };
+
+// A renamed pack prompt left `post` empty from 18 Nov to 8 Dec 2026 without a sound.
+for (const [k, v] of Object.entries(PROMPTS)) if (!v) console.error(`[create] no pack prompt found for "${k}"`);
 
 const FORMATS = {
   post: `Do every check and every rewrite silently, in your head. Reply with ONE JSON object and nothing else:
