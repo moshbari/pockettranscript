@@ -185,7 +185,8 @@ function jobSummary(j) {
 }
 
 function recentJobs(d) {
-  return [...d.jobs.values()].sort((a, b) => b.createdAt - a.createdAt).map(jobSummary);
+  // Autopilot's jobs ride the same line to the Mac but aren't Mosh's transcripts.
+  return [...d.jobs.values()].filter((j) => !j.autopilot).sort((a, b) => b.createdAt - a.createdAt).map(jobSummary);
 }
 
 function trimJobs(d) {
@@ -259,7 +260,8 @@ app.post('/api/desktop/poll', (req, res) => {
       job.status = 'working';
       job.updatedAt = now();
       save();
-      return res.json({ ok: true, job: { id: job.id, url: job.url, videoId: job.videoId } });
+      // kind 'list' = read a whole playlist (Content Autopilot); older extensions only know videos.
+      return res.json({ ok: true, job: { id: job.id, url: job.url, videoId: job.videoId, kind: job.kind || 'video', listId: job.listId } });
     }
     res.json({ ok: true, job: null });
   };
@@ -281,7 +283,7 @@ app.post('/api/desktop/poll', (req, res) => {
 
 // The extension posts the finished transcript back here.
 app.post('/api/desktop/result', (req, res) => {
-  const { deviceId, jobId, ok, text, plain, segments, title, error } = req.body || {};
+  const { deviceId, jobId, ok, text, plain, segments, title, error, videos } = req.body || {};
   if (!isValidDeviceId(deviceId)) return res.status(400).json({ ok: false, error: 'Bad deviceId' });
 
   const d = getDevice(deviceId);
@@ -289,14 +291,22 @@ app.post('/api/desktop/result', (req, res) => {
   const job = d.jobs.get(jobId);
   if (!job) return res.json({ ok: true, note: 'Job no longer exists — dropped.' });
 
-  if (ok && text && text.trim().length > 0) {
+  if (job.kind === 'list') {
+    if (ok && Array.isArray(videos) && videos.length) {
+      job.status = 'done';
+      job.videos = videos.slice(0, 20000).map((v) => ({ id: String((v && v.id) || '').slice(0, 11), title: String((v && v.title) || '').slice(0, 300) }));
+    } else {
+      job.status = 'error';
+      job.error = error || 'No videos came back from that list.';
+    }
+  } else if (ok && text && text.trim().length > 0) {
     job.status = 'done';
     job.tookMs = now() - job.createdAt;
     // text = exactly what the desktop .txt download holds (title, video URL,
     // then "0:00 - line" rows). plain = the same words with nothing around them.
     job.text = text;
     job.plain = plain || text;
-    job.segments = Array.isArray(segments) ? segments : [];
+    job.segments = job.autopilot ? [] : (Array.isArray(segments) ? segments : []);
     job.title = title || '';
   } else {
     job.status = 'error';
@@ -1663,6 +1673,8 @@ app.use(require('./reply'));
 app.use(require('./create'));
 // Channels and pages Mosh picks for everyone (inspiration.js).
 app.use(require('./inspiration')({ pageMeta, fetchVia, decodeEntities }));
+// Content Autopilot (autopilot.99dfy.com) queues Mac-only jobs here (autopilot.js).
+app.use(require('./autopilot')({ getDevice, wakeWaiters, save, now, ONLINE_MS, DATA_DIR, prompts: () => DEFAULTS }));
 
 // The front page is the sales page; the web app lives at /app. Anything
 // shared into an old install of the web app (its share target was "/") or a

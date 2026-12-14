@@ -127,6 +127,7 @@ const EXEMPT = [
   '/api/costs/', '/api/reply/', '/api/community-admin/', '/api/app-versions',
   '/api/usage',            // UOM AI Coach counts posts here
   '/api/inspiration-pic/', '/api/inspiration-editors',   // public pictures; admin key checked there
+  '/api/autopilot/',       // Content Autopilot's server; AUTOPILOT_KEY checked in autopilot.js
 ];
 const exempt = (p) => EXEMPT.some((x) => p.startsWith(x));
 
