@@ -322,6 +322,8 @@ footer a{text-decoration:none;font-weight:600}
   .navghost{display:none}
   .brand small{display:none}
 }
+.trainband{background:var(--grad);color:#fff;text-align:center;padding:72px 0}.trainband h2{font-size:clamp(30px,5vw,44px);line-height:1.12;margin:10px 0 12px}.trainband p{margin:0 auto 26px;max-width:34em;font-size:19px}.trainband a{display:inline-block;background:#fff;color:#0f172a;font-weight:800;text-decoration:none;border-radius:16px;padding:15px 26px}
+@media(max-width:560px){.navs .navghost{display:inline-block;padding:8px 4px}.navs .navapp{display:none}header.top .brand{font-size:16px}}
 </style>
 </head>
 <body>
@@ -329,7 +331,8 @@ footer a{text-decoration:none;font-weight:600}
   <header class="top">
     <a class="brand" href="/"><img src="/img/sales/icon.jpg" alt="">Get Transcript <small>by Mosh Bari</small></a>
     <div class="navs">
-      <a class="navghost" href="/app">Web app</a>
+      <a class="navghost" href="/training">Training</a>
+      <a class="navghost navapp" href="/app">Web app</a>
       <a class="navlink" href="#download">Get it free</a>
     </div>
   </header>
@@ -399,7 +402,7 @@ footer a{text-decoration:none;font-weight:600}
     <div class="center">
       <span class="eyebrow g">More training: 4 short videos</span>
       <h2>Watch it work on a real phone</h2>
-      <p>A faceless text post, a thread post, a comment under someone else's post, and a RANT video. Each one start to finish.</p>
+      <p><a href="/training"><b>Too fast? See the picture training</b></a>. A faceless text post, a thread post, a comment under someone else's post, and a RANT video. Each one start to finish.</p>
     </div>
     <div class="vids">
       <figure>
@@ -1017,8 +1020,16 @@ footer a{text-decoration:none;font-weight:600}
   </div>
 </section>
 
+<section class="trainband" aria-label="Picture training"><div class="wrap">
+  <span class="eyebrow">Picture training</span>
+  <h2>Videos too fast? Follow the pictures.</h2>
+  <p>One picture, one tap. An orange ring shows you where. Stop, scroll and go at your own speed.</p>
+  <a href="/training">Open the picture training</a>
+</div></section>
+
 <footer>
   <nav>
+    <a href="/training">Training</a>
     <a href="/app">Web app</a>
     <a href="/prompts">My prompts</a>
     <a href="/saved">Saved</a>
