@@ -11,16 +11,17 @@ export const ic = {
   pencilbox: I('<path d="M20 13v5a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h5"/><path d="M18.500 3.500l2 2L12 14l-3 1 1-3z"/>', 23, 2),
   copy: I('<rect x="8" y="8" width="12" height="12" rx="2.500"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', 21, 1.900), edit: I('<path d="M4 20l1-4L16 5l3 3L8 19z"/>', 20), check: I('<path d="M5 13l4 4L19 7"/>', 22, 2.400),
   menu: I('<path d="M4 9h16M4 15h10"/>', 24, 2), up: I('<path d="M12 19V5M6 11l6-6 6 6"/>', 20, 2.600), bookmark: I('<path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/>', 22), chevdown: I('<path d="M5 9l7 7 7-7"/>', 22, 2), camera: I('<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.500" r="3.500"/><path d="M8 7l1.500-3h5L16 7"/>'), smile: I('<circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 7 2 8 0M9 9.500v.1M15 9.500v.1"/>'),
+  pic: I('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 5 5"/>', 26, 1.900), down: I('<path d="M12 4v11M7 11l5 5 5-5M4 17v3h16v-3"/>', 22, 2.200),
   send: `<svg width="26" height="26" viewBox="0 0 24 24" fill="#0866ff"><path d="M3 4l19 8-19 8 3-8z"/></svg>`,
   wave: `<span class="round blue">${I('<path d="M6 10v4M10 7v10M14 5v14M18 10v4"/>', 19, 2.200)}</span>`, stop: '<span class="round blue"><i class="sq"></i></span>',
 };
 export const APP = '<img class="appicon" src="../../public/img/sales/icon.jpg">';
-const FB = '<span class="fbico">f</span>';
-const AV = '<span class="av">DT</span>', ME = '<span class="av me">Y</span>';
+export const FB = '<span class="fbico">f</span>';
+export const AV = '<span class="av">DT</span>', ME = '<span class="av me">Y</span>';
 export const status = (o = {}) => `<div class="status ${o.dark ? 'dark' : ''}"><span class="${o.red ? 'redpill' : 'time'}" ${o.tapred ? 'data-tap' : ''}>10:39</span>${o.crumb ? `<span class="crumb">◀ ${o.crumb}</span>` : ''}<span class="sig"><svg width="70" height="14" viewBox="0 0 70 14" fill="currentColor"><rect x="0" y="9" width="3" height="4" rx="1"/><rect x="5" y="6.500" width="3" height="6.500" rx="1"/><rect x="10" y="3.500" width="3" height="9.500" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M30 2.500c3 0 5.500 1.200 7.300 3l-1.500 1.600A8.300 8.300 0 0030 4.800a8.300 8.300 0 00-5.800 2.300l-1.500-1.600A10.400 10.400 0 0130 2.500zm0 4.400c1.700 0 3.200.7 4.300 1.800L30 13l-4.300-4.300A6 6 0 0130 6.900z"/><rect x="44" y="1.500" width="21" height="11" rx="3.300" fill="none" stroke="currentColor" opacity=".5"/><rect x="45.500" y="3" width="16" height="8" rx="2"/><rect x="66.300" y="5" width="1.700" height="4" rx=".8" opacity=".5"/></svg></span></div>`;
-const kbd = (sug = '<span>I</span><span>The</span><span>I’m</span>', up = true) => { const c = (s) => [...s].map((k) => `<b>${up ? k : k.toLowerCase()}</b>`).join(''); return `<div class="kbd"><div class="sug">${sug}</div><div class="kr">${c('QWERTYUIOP')}</div><div class="kr in">${c('ASDFGHJKL')}</div><div class="kr"><b class="w">⇧</b>${c('ZXCVBNM')}<b class="w">⌫</b></div><div class="kr"><b class="w">123</b><b class="w">☺</b><b class="sp"></b><b class="ret">⏎</b></div><div class="kbot">🌐<span>${ic.mic}</span></div></div>`; };
-const emojis = '<div class="emo">❤️ 🙌 🔥 👏 😢 😍 😮 😂</div>';
-const cbox = (t = 'Comment as You', tap) => `<div class="cbox">${ic.camera}<div class="cin" ${tap || ''}>${t}<span class="cir"><i class="gif">GIF</i>${ic.smile}</span></div></div>`;
+export const kbd = (sug = '<span>I</span><span>The</span><span>I’m</span>', up = true) => { const c = (s) => [...s].map((k) => `<b>${up ? k : k.toLowerCase()}</b>`).join(''); return `<div class="kbd"><div class="sug">${sug}</div><div class="kr">${c('QWERTYUIOP')}</div><div class="kr in">${c('ASDFGHJKL')}</div><div class="kr"><b class="w">⇧</b>${c('ZXCVBNM')}<b class="w">⌫</b></div><div class="kr"><b class="w">123</b><b class="w">☺</b><b class="sp"></b><b class="ret">⏎</b></div><div class="kbot">🌐<span>${ic.mic}</span></div></div>`; };
+export const emojis = '<div class="emo">❤️ 🙌 🔥 👏 😢 😍 😮 😂</div>';
+export const cbox = (t = 'Comment as You', tap) => `<div class="cbox">${ic.camera}<div class="cin" ${tap || ''}>${t}<span class="cir"><i class="gif">GIF</i>${ic.smile}</span></div></div>`;
 const card = '<div class="black">🚨 Google can tell you<br>for FREE if your<br>passwords leaked 👀<br><br>It takes 30 seconds.<br>Here’s how 👇🏽👇🏽</div>';
 const counts = (tc, ts) => `<div class="counts"><span>${ic.like} 21</span><span ${tc || ''}>${ic.comment} 9</span><span ${ts || ''}>${ic.share} 5</span><em>👍</em></div>`;
 const phead = `<div class="phead">${ic.back}${AV}<div><b>Daily Tech Tips</b><small>1d · 🌐</small></div><i>${ic.dots}</i></div>`;
@@ -29,11 +30,11 @@ export const COMMENTS = c('dt', '1. WHAT THIS CHECKS<br><br>If you ever let Chro
 export const TEXT = 'When you enable 2-step verification, make sure you download or print your backup codes and keep them somewhere safe. Imagine losing your phone and needing to log into your Google account from a new device. Those backup codes could save you a massive headache. Don’t keep your only copy on the same phone you’re trying to protect.';
 export const post = (o = {}) => `${status(o.st)}${phead}<div class="scroll" style="${o.y ? `transform:translateY(-${o.y}px)` : ''}">${card}${counts('', o.share ? 'data-tap' : '')}${o.mine ? c('you', TEXT) : ''}${COMMENTS}</div><div class="bottom">${emojis}${o.box || cbox()}${kbd(o.sug, o.upper)}</div>`;
 const link = '<p class="lk">https://www.facebook.com/share/p/…</p>';
-const gptTop = (pen) => `<div class="gtop"><span class="gb">${ic.menu}</span><span class="gb wide"><i ${pen || ''}>${ic.pencilbox}</i><i>${ic.dots}</i></span></div>`;
-const gptBar = (r = ic.wave) => `<div class="gbar"><div>${ic.plus}<span>Ask ChatGPT</span>${ic.mic}${r}</div></div>`;
+export const gptTop = (pen) => `<div class="gtop"><span class="gb">${ic.menu}</span><span class="gb wide"><i ${pen || ''}>${ic.pencilbox}</i><i>${ic.dots}</i></span></div>`;
+export const gptBar = (r = ic.wave) => `<div class="gbar"><div>${ic.plus}<span>Ask ChatGPT</span>${ic.mic}${r}</div></div>`;
 const writing = (icon) => `<div class="writ"><div class="wh">Writing<span>${ic.edit}<i ${icon}>${ic.copy}</i></span></div>${TEXT}</div>`;
-const blurhome = '<div class="home"></div>';
-const switcher = (l, r) => `${blurhome}<div class="sw l"><h6>${FB} Facebook</h6><div class="mini" data-tap><div class="inner">${l}</div></div></div><div class="sw r"><h6>${r[0]}</h6><div class="mini"><div class="inner">${r[1]}</div></div></div>`;
+export const blurhome = '<div class="home"></div>';
+export const switcher = (l, r) => `${blurhome}<div class="sw l"><h6>${FB} Facebook</h6><div class="mini" data-tap><div class="inner">${l}</div></div></div><div class="sw r"><h6>${r[0]}</h6><div class="mini"><div class="inner">${r[1]}</div></div></div>`;
 const gthome = '<img class="full" src="sim/home.png">';
 const answer = `${status({ crumb: 'Get Transcript' })}${gptTop()}<div class="gpt" style="top:92px"><p>…and complements the author’s security advice.</p>${link}<h4>3. My Ready-to-Post Comment</h4>${writing('')}<h4>4. Final Quality Check</h4><p>✓ Adds new, practical value.<br>✓ Sounds natural.<br>✓ No spam or self-promotion.</p></div>${gptBar()}`;
 export const S = {
