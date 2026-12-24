@@ -28,7 +28,10 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Step by step picture training for Get Transcript. One picture, one tap. Stop, scroll and follow at your own speed.">
 <link rel="canonical" href="https://pocket.99dfy.com/training"><link rel="icon" href="/img/sales/icon.jpg"><meta name="theme-color" content="#0ea5e9">
-<meta property="og:title" content="Get Transcript picture training. One picture, one tap."><meta property="og:description" content="Stop, scroll and follow at your own speed."><meta property="og:url" content="https://pocket.99dfy.com/training"><meta property="og:image" content="https://pocket.99dfy.com/img/sales/og-card.jpg">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Get Transcript by Mosh Bari"><meta property="og:url" content="https://pocket.99dfy.com/training">
+<meta property="og:title" content="Video too fast? Follow the pictures."><meta property="og:description" content="Get Transcript picture training. One picture, one tap. Stop, scroll and go at your own speed.">
+<meta property="og:image" content="https://pocket.99dfy.com/img/training/og.jpg"><meta property="og:image:secure_url" content="https://pocket.99dfy.com/img/training/og.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Get Transcript picture training. Two phone screens, each with an orange ring showing where to tap.">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Video too fast? Follow the pictures."><meta name="twitter:description" content="Get Transcript picture training. One picture, one tap."><meta name="twitter:image" content="https://pocket.99dfy.com/img/training/og.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f7fafd;--card:#fff;--ink:#0f172a;--muted:#4b5668;--line:#dfe7f0;--blue:#0369a1;--or:#d9440b;--grad:linear-gradient(120deg,#0ea5e9,#6366f1)}
