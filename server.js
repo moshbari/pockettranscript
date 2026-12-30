@@ -178,6 +178,7 @@ function jobSummary(j) {
     status: j.status,
     title: j.title || '',
     error: j.error || '',
+    help: j.status === 'error' ? j.help || '' : '',
     words: j.plain ? j.plain.trim().split(/\s+/).length : 0,
     createdAt: j.createdAt,
     updatedAt: j.updatedAt,
@@ -311,6 +312,7 @@ app.post('/api/desktop/result', (req, res) => {
   } else {
     job.status = 'error';
     job.error = error || 'No transcript came back. This video may not have captions yet.';
+    job.help = 'video';   // the computer IS connected and tried: don't offer the setup again
   }
   job.updatedAt = now();
   save();
@@ -346,6 +348,10 @@ app.post('/api/pair', (req, res) => {
   const shareCode = String((req.body && req.body.shareCode) || '').toLowerCase();
   if (isValidDeviceId(shareCode) && shareCode !== entry.deviceId) {
     aliases.set(shareCode, entry.deviceId);
+    // From here the phone uses the computer's id. Its membership has to go with
+    // it, or the members lock throws the person out the moment they connect.
+    members.carry(shareCode, entry.deviceId);
+    moveLists(shareCode, entry.deviceId);
     // Prompts saved under the Share-button code follow it to the computer's id.
     const mine = userPrompts.get(shareCode);
     if (mine && mine.length) {
@@ -358,6 +364,31 @@ app.post('/api/pair', (req, res) => {
   }
   res.json({ ok: true, deviceId: entry.deviceId, name: d.name, online: now() - d.lastSeen < ONLINE_MS });
 });
+
+// A phone that connects a computer reads the computer's lists from then on, so
+// its own transcripts and saved items move there too (nothing may disappear).
+// Not when the old id is itself a computer that is awake: another phone may
+// still be using that one.
+function moveLists(from, to) {
+  const old = devices.get(from);
+  if (old && old.lastSeen && now() - old.lastSeen < ONLINE_MS) return;
+  if (old) {
+    const d = getDevice(to);
+    for (const [id, j] of old.jobs) {
+      if (j.status === 'queued' || j.status === 'working') continue;   // still running: it finishes where it started
+      if (!d.jobs.has(id)) d.jobs.set(id, j);
+      old.jobs.delete(id);
+    }
+    trimJobs(d);
+  }
+  const mine = savedItems.get(from);
+  if (mine && mine.length) {
+    const theirs = savedItems.get(to) || [];
+    const ids = new Set(theirs.map((x) => x.id));
+    savedItems.set(to, [...theirs, ...mine.filter((x) => !ids.has(x.id))].sort((a, b) => b.createdAt - a.createdAt));
+    savedItems.delete(from);
+  }
+}
 
 // The one the phone leans on: is the computer awake, and where are my jobs?
 app.get('/api/status', (req, res) => {
@@ -447,7 +478,7 @@ app.post('/api/jobs/:id/retry', (req, res) => {
   if (!job) return res.status(404).json({ ok: false, error: 'That job is gone.' });
   if (job.videoId) {
     // YouTube: server first again, the computer as the backup.
-    Object.assign(job, { worker: 'server', status: 'working', error: '', updatedAt: now() });
+    Object.assign(job, { worker: 'server', status: 'working', error: '', help: '', updatedAt: now() });
     save();
     runYouTube(job, d, { anon: false });
     return res.json({ ok: true, job: jobSummary(job) });
@@ -1007,9 +1038,13 @@ async function runYouTube(job, d, { anon }) {
     return;
   }
   job.status = 'error';
-  job.error = !anon && d.lastSeen
-    ? "YouTube blocked our server on this one, and your computer is asleep. Wake your computer (with Chrome open) and try again."
-    : "YouTube blocked our server on this one, or the video has no captions. Your own computer can get it: see pocket.99dfy.com/computer";
+  // `help` tells the apps which button to show: 'setup' = connect a computer,
+  // 'wake' = it's connected but not answering, 'video' = the computer tried too.
+  // Installed apps look for the word "asleep" in the text: keep it in 'wake' only.
+  job.help = !anon && d.lastSeen ? 'wake' : 'setup';
+  job.error = job.help === 'wake'
+    ? "YouTube didn't let our server read this video, and your computer is asleep or Chrome is closed. Wake your computer, open Chrome, then try again."
+    : "YouTube didn't let our server read this video. You did nothing wrong, and you don't have to wait for YouTube: your own computer can get it. Set it up once, it takes about 2 minutes. On your computer, open pocket.99dfy.com/computer and follow the 3 steps.";
   job.updatedAt = now();
   save();
 }
@@ -1212,7 +1247,7 @@ app.get('/api/grab/:id', async (req, res) => {
       ...promptMenu(owner, Number(req.query.v) || 1),
     });
   }
-  if (job.status === 'error') return res.json({ ok: true, state: 'error', error: job.error });
+  if (job.status === 'error') return res.json({ ok: true, state: 'error', error: job.error, help: job.help || '' });
   res.json({ ok: true, state: 'working', pending: 'yes', expect: grabExpect(job), elapsed: Math.round((now() - job.createdAt) / 1000) });
 });
 
@@ -1684,6 +1719,9 @@ app.get('/', (req, res, next) => {
   if (/[?&](text|url|title|job|code|pack)=/.test(q)) return res.redirect(302, '/app' + q);
   next();
 });
+// The old developer-mode guide (public/install.html, kept in case it's needed
+// again). Google approved the extension, so everyone gets the 3-step page.
+app.get(['/install', '/install.html'], (_req, res) => res.redirect(302, '/computer'));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'app.html')));
 

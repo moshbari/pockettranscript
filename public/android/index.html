@@ -80,6 +80,7 @@
   <div id="vErr" class="card hidden">
     <span class="label">That didn't work</span>
     <p id="errText" class="dim"></p>
+    <a id="errFix" class="btn btn-primary btn-lg hidden" style="display:block;text-align:center;text-decoration:none" href="/computer">Set up my computer (3 steps)</a>
   </div>
 
   <!-- Setup / home -->
@@ -163,8 +164,9 @@ function view(id) {
   for (const v of ['vWait', 'vDone', 'vErr', 'vHome']) $(v).classList.toggle('hidden', v !== id);
   window.scrollTo(0, 0);
 }
-function fail(msg) {
+function fail(msg, help) {
   $('errText').textContent = msg;
+  $('errFix').classList.toggle('hidden', help !== 'setup');
   view('vErr');
   $('vHome').classList.remove('hidden');   // the paste box right under it
 }
@@ -178,7 +180,7 @@ async function waitFor(id, anon) {
     try { r = await (await fetch('/api/grab/' + id + '?v=2' + q)).json(); }
     catch { await new Promise((ok) => setTimeout(ok, 3000)); continue; }
     if (r.state === 'done') return showDone(r, anon);
-    if (r.state === 'error' || r.ok === false) return fail(r.error || 'Something went wrong.');
+    if (r.state === 'error' || r.ok === false) return fail(r.error || 'Something went wrong.', r.help);
   }
   fail("It's a long one. It will be waiting at pocket.99dfy.com when it's done.");
 }

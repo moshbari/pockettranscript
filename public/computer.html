@@ -4,25 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
-<title>Your computer gets YouTube for Get Transcript</title>
-<meta name="description" content="Add the free extension to Chrome on your computer, connect it to the Get Transcript app once, and YouTube videos the server can't get come from your computer instead.">
+<title>Connect your computer to Get Transcript (3 steps)</title>
+<meta name="description" content="YouTube doesn't let our server read some videos. Your own computer can. Add the free Chrome extension, get a 6-digit code, type it into the Get Transcript app. Once, about 2 minutes.">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/install.css">
 <style>
-  .hero h1{font-size:26px;line-height:1.2;margin:0 0 10px}
-  .hero p{margin:0;color:var(--ink-dim);font-size:15.5px}
-  .big-add{font-size:18px;padding:18px}
-  .small{font-size:13.5px;color:var(--ink-faint);line-height:1.55}
+  .hero h1{font-size:27px;line-height:1.2;margin:0 0 10px;letter-spacing:-.02em}
+  .hero p{margin:0;color:var(--ink-dim);font-size:16px}
+  .hero b{color:var(--ink)}
+  .small{font-size:14px;color:var(--ink-dim);line-height:1.55}
   .small a{color:var(--accent)}
-  .where{display:inline-block;background:var(--card-2);border:1px solid var(--line);border-radius:999px;
-    padding:4px 10px;font-size:12.5px;color:var(--ink-dim);margin-bottom:8px}
-  details.card summary{cursor:pointer;font-weight:650}
-  details.card[open] summary{margin-bottom:10px}
-  details.card p,details.card li{color:var(--ink-dim);font-size:14.5px}
-  .phone-only{display:none}
-  @media (max-width:700px){.phone-only{display:block}}
+  .where{display:inline-block;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
+  .where.pc{background:#0c2c3d;color:#7dd3fc;border:1px solid #155e7c}
+  .where.ph{background:#0d2018;color:#86efac;border:1px solid #14532d}
+  .step-head h2{font-size:20px}
+  .step p{font-size:16px}
+  .big{font-size:18px;padding:18px}
+  .shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:11px}
+  .do{margin:0 0 14px;padding:0;list-style:none;counter-reset:d}
+  .do li{counter-increment:d;position:relative;padding:0 0 10px 32px;font-size:16px;color:var(--ink-dim);line-height:1.5}
+  .do li::before{content:counter(d,lower-alpha);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;
+    background:var(--card-2);border:1px solid var(--line);color:var(--ink);font-size:12.5px;font-weight:700;display:grid;place-items:center}
+  .do b{color:var(--ink)}
+  .note{background:#1a1608;border:1px solid #4a3c10;border-radius:10px;padding:12px 14px;color:#e7d9a8;font-size:14.5px;line-height:1.5}
+  .note b{color:#fde68a}
+  .ok{background:#0d2018;border-color:#14532d}
+  .ok h2{color:#86efac}
+  .links{display:flex;gap:8px;margin-top:12px}
+  .links .btn{flex:1}
+  /* The extension can't go on a phone: phones get "send it to my computer", computers get the button. */
+  .on-phone{display:none}
+  .is-phone .on-phone{display:block}
+  .is-phone .links.on-phone{display:flex}
+  .is-phone .on-pc{display:none !important}
 </style>
+<script>
+  // iPads say they're Macs; a Mac has no touch screen.
+  if (/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+    document.documentElement.classList.add('is-phone');
+</script>
 </head>
 <body>
 
@@ -32,63 +53,156 @@
 
 <main class="screen">
   <div class="card hero">
-    <h1>Let your computer get YouTube videos for you</h1>
-    <p>YouTube sometimes blocks our server. Your own computer it never blocks. Add a free extension to Chrome,
-      connect it to the app <b>once</b>, and any YouTube video the server can't get comes from your computer in a few seconds.</p>
+    <h1>Connect your computer. Then YouTube works again.</h1>
+    <p>YouTube doesn't let our server read many of its videos. It does let <b>your own computer</b> read them,
+      so that's what we'll use. You're in control and you don't have to wait for anyone.
+      <b>3 steps, about 2 minutes, only once.</b></p>
   </div>
 
-  <div class="card phone-only">
-    <p style="margin:0"><b>You're on your phone.</b> Steps 1 and 2 happen on your computer (Mac or Windows, in Chrome).
-      Open this same page there: <b>pocket.99dfy.com/computer</b></p>
+  <div class="callout on-phone">
+    <div>
+      <div class="callout-title">You're on your phone. Start on your computer.</div>
+      <div class="callout-body">Steps 1 and 2 happen on a computer (Mac or Windows) in Google Chrome. The extension can't be added to a phone.
+        Send yourself this page, or type <b>pocket.99dfy.com/computer</b> in Chrome on your computer.</div>
+      <div class="links on-phone">
+        <button id="copyLink" class="btn btn-ghost" type="button">Copy the link</button>
+        <button id="sendLink" class="btn btn-primary" type="button">Send it to me</button>
+      </div>
+    </div>
   </div>
 
   <section class="step">
-    <span class="where">💻 On your computer</span>
-    <div class="step-head"><span class="step-num">1</span><h2>Add the free extension to Chrome</h2></div>
-    <a class="btn btn-primary btn-lg big-add" target="_blank" rel="noopener"
-       href="https://chromewebstore.google.com/detail/yt-transcript-scraper-by-m/obcanmflhipkobalmdbjjbicinodhpcl">Open it in the Chrome Web Store</a>
-    <p>Click <b>Add to Chrome</b>, then <b>Add extension</b>. It's called <b>YT Transcript Scraper</b>.</p>
+    <span class="where pc">💻 On your computer, in Chrome</span>
+    <div class="step-head"><span class="step-num">1</span><h2>Add the free extension</h2></div>
+    <a class="btn btn-primary btn-lg big on-pc" target="_blank" rel="noopener"
+       href="https://chromewebstore.google.com/detail/yt-transcript-scraper-by-m/obcanmflhipkobalmdbjjbicinodhpcl">Open it in the Chrome Web Store →</a>
+    <p class="on-phone"><b>Open this page on your computer</b> and click the big button you'll see here. It takes you to Google's Chrome Web Store.</p>
+    <ol class="do">
+      <li>Click the blue <b>Add to Chrome</b> button.</li>
+      <li>A small box pops up. Click <b>Add extension</b>.</li>
+    </ol>
+    <figure class="shot">
+      <svg viewBox="0 0 360 150" role="img" aria-label="The Chrome Web Store page of YT Transcript Scraper by Mosh Bari, with the blue Add to Chrome button">
+        <rect x="8" y="8" width="344" height="134" rx="9" fill="#fff"/>
+        <image href="/img/computer/icon.png" x="22" y="34" width="38" height="38"/>
+        <text x="70" y="50" fill="#1f1f1f" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">YT Transcript Scraper</text>
+        <text x="70" y="66" fill="#1f1f1f" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">by Mosh Bari</text>
+        <rect x="232" y="36" width="106" height="32" rx="16" fill="#0b57d0"/>
+        <text x="285" y="56.5" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="system-ui,sans-serif">Add to Chrome</text>
+        <rect x="226" y="30" width="118" height="44" rx="22" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+        <path d="M285 112V82m-7 8 7-8 7 8" stroke="#ef4444" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="285" y="129" text-anchor="middle" fill="#c81e1e" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Click this</text>
+        <rect x="22" y="92" width="170" height="8" rx="4" fill="#e6e8eb"/><rect x="22" y="108" width="130" height="8" rx="4" fill="#e6e8eb"/>
+      </svg>
+      <figcaption>Google checked and approved it. It's free.</figcaption>
+    </figure>
   </section>
 
   <section class="step">
-    <span class="where">💻 On your computer</span>
-    <div class="step-head"><span class="step-num">2</span><h2>Open its Phone tab</h2></div>
-    <p>Click the <b>puzzle piece</b> 🧩 at the top right of Chrome, then <b>YT Transcript Scraper</b>, then the <b>📱 Phone</b> tab,
-      and click <b>Show pairing code</b>. You'll see a <b>6-digit code</b>.</p>
-    <p class="small">Tip: click the pin 📌 next to it in the puzzle list, so the extension is always one click away.
-      The code changes every 10 minutes. If it runs out, just open the Phone tab again.</p>
+    <span class="where pc">💻 Still on your computer</span>
+    <div class="step-head"><span class="step-num">2</span><h2>Get your 6-digit code</h2></div>
+    <ol class="do">
+      <li>At the top right of Chrome, click the <b>puzzle piece</b>.</li>
+      <li>Click <b>YT Transcript Scraper</b>.</li>
+    </ol>
+    <figure class="shot">
+      <svg viewBox="0 0 360 168" role="img" aria-label="The puzzle piece at the top right of Chrome, with YT Transcript Scraper in the list under it">
+        <rect x="8" y="8" width="344" height="152" rx="9" fill="#fff"/>
+        <path d="M8 17a9 9 0 0 1 9-9h326a9 9 0 0 1 9 9v27H8z" fill="#dfe3e8"/>
+        <rect x="20" y="16" width="246" height="20" rx="10" fill="#fff"/>
+        <g transform="translate(289 14)"><path fill="#3c4043" d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.500a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.800h1.500c1.490 0 2.7 1.210 2.7 2.700s-1.210 2.7-2.7 2.700H2V20c0 1.1.9 2 2 2h3.800v-1.500c0-1.490 1.210-2.7 2.7-2.700s2.7 1.210 2.7 2.700V22H17c1.1 0 2-.9 2-2v-4h1.500a2.5 2.5 0 0 0 0-5z"/></g>
+        <circle cx="301" cy="26" r="17" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+        <circle cx="336" cy="26" r="8" fill="#9aa3ad"/>
+        <text x="246" y="60" fill="#c81e1e" font-size="12" font-weight="700" font-family="system-ui,sans-serif" text-anchor="end">a. Click this first</text>
+        <path d="M252 56c18 0 30-3 38-12" stroke="#ef4444" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <rect x="150" y="72" width="190" height="76" rx="8" fill="#fff" stroke="#c9ced4"/>
+        <text x="162" y="90" fill="#5f6368" font-size="10.5" font-family="system-ui,sans-serif">Extensions</text>
+        <rect x="156" y="98" width="178" height="36" rx="7" fill="#fdecec" stroke="#ef4444" stroke-width="2"/>
+        <image href="/img/computer/icon.png" x="163" y="106" width="20" height="20"/>
+        <text x="190" y="120" fill="#1f1f1f" font-size="11.5" font-weight="600" font-family="system-ui,sans-serif">YT Transcript Scraper</text>
+        <text x="142" y="121" fill="#c81e1e" font-size="12" font-weight="700" font-family="system-ui,sans-serif" text-anchor="end">b. Then this</text>
+      </svg>
+    </figure>
+    <ol class="do" style="counter-reset:d 2">
+      <li>A black window opens. Click <b>Phone</b>, the last word on the right.</li>
+      <li>Click the red <b>Show pairing code</b> button. Your code is the <b>6 green numbers</b>.</li>
+    </ol>
+    <figure class="shot">
+      <img src="/img/computer/extension-code.png" width="880" height="880" loading="lazy"
+           alt="The extension's Phone tab: the red Show pairing code button and a 6-digit green code under it">
+      <figcaption>This is an example. Use the numbers on your own screen.</figcaption>
+    </figure>
+    <p class="note"><b>Type the code in the app, not on a website.</b> The extension says "open pocket.99dfy.com". You can ignore that line. Step 3 is all you need.</p>
   </section>
 
   <section class="step">
-    <span class="where">📱 On your phone</span>
-    <div class="step-head"><span class="step-num">3</span><h2>Type the code into the app</h2></div>
-    <p><b>iPhone:</b> in Get Transcript, when a YouTube video fails tap <b>Set it up</b>. Or any time: <b>Settings → Connect my computer</b>.
-      Type the 6 digits and tap <b>Connect</b>.</p>
-    <p class="small">Using the pocket.99dfy.com website instead? It asks for the code on its connect screen.</p>
+    <span class="where ph">📱 Now on your phone</span>
+    <div class="step-head"><span class="step-num">3</span><h2>Type the code into Get Transcript</h2></div>
+    <ol class="do">
+      <li>Open the <b>Get Transcript</b> app and go to <b>Settings</b>.</li>
+      <li>Tap <b>Connect my computer</b>.</li>
+      <li>Type the 6 numbers and tap <b>Connect</b>.</li>
+    </ol>
+    <figure class="shot">
+      <svg viewBox="0 0 360 176" role="img" aria-label="The app's Connect my computer screen: the six numbers typed in, and the Connect button">
+        <rect x="100" y="8" width="160" height="186" rx="20" fill="#0e141b" stroke="#37475a" stroke-width="2"/>
+        <text x="180" y="36" text-anchor="middle" fill="#e8eef6" font-size="11.5" font-weight="700" font-family="system-ui,sans-serif">Connect my computer</text>
+        <rect x="114" y="54" width="132" height="42" rx="10" fill="#1b232d" stroke="#38bdf8"/>
+        <text x="180" y="82" text-anchor="middle" fill="#e8eef6" font-size="21" font-weight="700" letter-spacing="3" font-family="ui-monospace,Menlo,monospace">482915</text>
+        <rect x="114" y="110" width="132" height="34" rx="11" fill="#38bdf8"/>
+        <text x="180" y="131.5" text-anchor="middle" fill="#04212f" font-size="13" font-weight="700" font-family="system-ui,sans-serif">Connect</text>
+      </svg>
+    </figure>
+    <p class="small" style="margin:0">Did a video just fail in the app? The <b>Set it up</b> button on that screen opens the same box.</p>
+  </section>
+
+  <section class="step ok">
+    <div class="step-head"><span class="step-num step-num-done">✓</span><h2>Done. Now try your video again.</h2></div>
+    <p>Share videos from your phone the way you always did. Your computer does its part by itself.</p>
+    <p style="margin:0"><b>One rule:</b> the computer must be on and awake, with Chrome open. Chrome can sit behind your other windows.
+      A tab may open by itself for a few seconds while it reads a video. That's normal, so leave it alone.</p>
   </section>
 
   <section class="step">
-    <div class="step-head"><span class="step-num">✓</span><h2>That's it</h2></div>
-    <p>From now on, when the server can't get a YouTube video, your computer gets it. Your phone and computer also share one list of transcripts.</p>
-    <p>It only works while the computer is <b>on, awake, with Chrome open</b>. Chrome can sit behind other windows.</p>
+    <div class="step-head"><span class="step-num step-num-q">?</span><h2>Stuck?</h2></div>
+    <details class="aside"><summary>It says the code is wrong or has expired</summary>
+      <p>Each code works once and lasts 10 minutes. Click <b>Show pairing code</b> again and type the new numbers.</p></details>
+    <details class="aside"><summary>I can't find the extension under the puzzle piece</summary>
+      <p>Do step 1 again, in the same Chrome window you are using now. If the store page says <b>Remove from Chrome</b>, it's already added: close Chrome, open it again, and look under the puzzle piece.</p></details>
+    <details class="aside"><summary>The app says my computer is asleep</summary>
+      <p>Wake the computer, open Chrome, wait a minute, then tap <b>Try again</b> in the app. Still asleep? In the extension's <b>Phone</b> tab, check that <b>Let my phone use this computer</b> is ticked.</p></details>
+    <details class="aside"><summary>Keep a Mac awake</summary>
+      <p>Open <b>System Settings → Battery</b> (<b>Energy</b> on a desktop Mac), then <b>Options</b>, and turn on <b>Prevent automatic sleeping when the display is off</b>. The screen can still turn off.</p></details>
+    <details class="aside"><summary>Keep a Windows PC awake</summary>
+      <p>Open <b>Settings → System → Power</b>, then <b>Screen and sleep</b>. Set "When plugged in, put my device to sleep after" to <b>Never</b>.</p></details>
+    <details class="aside"><summary>I don't have a computer</summary>
+      <p>Facebook, Instagram and TikTok videos and your own recordings don't need one. Some YouTube videos still work too, so tap <b>Try again</b> later.</p></details>
+    <details class="aside"><summary>Is it safe?</summary>
+      <p>Google reviewed it before putting it in the Chrome Web Store. For your phone, it opens the YouTube videos you send and reads the words anyone watching can see.</p></details>
+    <details class="aside"><summary>I use the website, not the app</summary>
+      <p>Open <a class="link" style="margin:0" href="/app">pocket.99dfy.com/app</a> on your phone and type the code there.</p></details>
   </section>
 
-  <details class="card">
-    <summary>Stop a Mac from falling asleep</summary>
-    <p>Open <b>System Settings → Battery</b> (or <b>Energy</b> on a desktop Mac), then <b>Options</b>, and turn on
-      <b>Prevent automatic sleeping when the display is off</b> (for when it's plugged in). The screen can still turn off.</p>
-  </details>
-  <details class="card">
-    <summary>Stop a Windows PC from falling asleep</summary>
-    <p>Open <b>Settings → System → Power</b>, then <b>Screen and sleep</b>. Set "When plugged in, put my device to sleep after" to <b>Never</b>.</p>
-  </details>
-  <details class="card">
-    <summary>Is it safe?</summary>
-    <p>The extension only reads the captions of the YouTube videos you send from your phone, the same captions anyone watching can see.
-      It doesn't touch your passwords, your email or other websites.</p>
-  </details>
-
-  <p class="small">Don't have the app yet? <a href="/share">Get Get Transcript for iPhone</a>.</p>
+  <p class="small">Don't have the app yet? <a href="/share">Get it for iPhone</a> or <a href="/android/">Android</a>.</p>
 </main>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<script>
+(() => {
+  const LINK = 'https://pocket.99dfy.com/computer';
+  const toast = document.getElementById('toast');
+  let t;
+  const say = (m) => { toast.textContent = m; toast.classList.remove('hidden'); clearTimeout(t); t = setTimeout(() => toast.classList.add('hidden'), 3200); };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(LINK); say('Copied. Open it on your computer.'); }
+    catch { say('Type this on your computer: pocket.99dfy.com/computer'); }
+  };
+  document.getElementById('copyLink').onclick = copy;
+  document.getElementById('sendLink').onclick = () => {
+    if (!navigator.share) return copy();
+    navigator.share({ title: 'Connect my computer to Get Transcript', text: 'Open this on my computer, in Chrome:', url: LINK }).catch(() => {});
+  };
+})();
+</script>
 </body>
 </html>

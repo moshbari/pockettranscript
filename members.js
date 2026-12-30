@@ -295,9 +295,34 @@ router.post('/api/member/signout', (req, res) => {
   const code = String(req.body?.deviceId || '').trim().toLowerCase();
   if (!isCode(code)) return res.status(400).json({ ok: false });
   delete state.members[code];
+  for (const [c, m] of Object.entries(state.members)) if (m.movedTo === code) delete state.members[c];
   save();
   res.json({ ok: true });
 });
+
+// A phone that connects a computer (/api/pair) uses the computer's id from then
+// on. Same person, new id: the membership and the usage history go with it. The
+// old id stays signed in (an old Shortcut may still use it) but is marked
+// `movedTo`, so the dashboard shows one person, not two.
+function carry(from, to) {
+  const m = state.members[from];
+  if (!m || !m.ok || from === to) return;
+  if (!isMember(to)) state.members[to] = { ...m };
+  delete state.members[to].movedTo;   // connected back to an id it once left
+  const same = state.members[to].email === m.email;
+  if (same) m.movedTo = to;
+  const u = usage[from];
+  if (same && u) {
+    const t = usage[to] || (usage[to] = { sessions: [], first: u.first });
+    t.sessions = [...t.sessions, ...u.sessions].sort((a, b) => a.s - b.s);
+    t.first = Math.min(t.first || u.first, u.first);
+    t.last = Math.max(t.last || 0, u.last || 0);
+    if (!t.ua) t.ua = u.ua;
+    if (!Number.isFinite(t.tz)) t.tz = u.tz;
+    delete usage[from];
+  }
+  save();
+}
 
 // -------------------------------------------------------------- reports ----
 function tzOf(code) {
@@ -361,7 +386,8 @@ function summary(code, R, use) {
 function overview(R) {
   const codes = new Set([...Object.keys(usage), ...Object.keys(state.members)]);
   const use = aiUse(R);
-  const users = [...codes].map((c) => summary(c, R, use)).filter((s) => s.member || s.email || s.sessions > 0 || (s.lastSeen >= R.from && s.lastSeen < R.to));
+  const users = [...codes].map((c) => summary(c, R, use)).filter((s) => !(state.members[s.code]?.movedTo && !s.sessions))
+    .filter((s) => s.member || s.email || s.sessions > 0 || (s.lastSeen >= R.from && s.lastSeen < R.to));
   users.sort((a, b) => b.periodMin - a.periodMin || b.lastSeen - a.lastSeen);
   // Hours of the day (each person's own clock) and weekdays, in minutes.
   const hours = Array(24).fill(0), hoursPeople = Array.from({ length: 24 }, () => new Set());
@@ -399,7 +425,7 @@ function overview(R) {
       usd: users.reduce((a, u) => a + u.ai.usd, 0), calls: users.reduce((a, u) => a + u.ai.calls, 0) },
     gate: state.gate, days: R.days, from: R.from, to: R.to, custom: !!R.custom, now: now(),
     totals: {
-      members: Object.values(state.members).filter((m) => m.ok).length,
+      members: Object.values(state.members).filter((m) => m.ok && !m.movedTo).length,
       activeToday: users.filter((u) => u.todaySessions > 0).length,
       minutesToday: users.reduce((a, u) => a + u.todayMin, 0),
       minutesPeriod: users.reduce((a, u) => a + u.periodMin, 0),
@@ -582,4 +608,4 @@ function gateCheck(code) {
   return gateMsg(code);
 }
 
-module.exports = { router, middleware, isMember, gateCheck };
+module.exports = { router, middleware, isMember, gateCheck, carry };

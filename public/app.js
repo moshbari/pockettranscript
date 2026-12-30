@@ -164,6 +164,13 @@ function paintJobs(jobs) {
       row.appendChild(chev);
       row.addEventListener('click', () => openJob(j.id));
     } else if (j.status === 'error') {
+      if (j.help === 'setup') {
+        const fix = document.createElement('a');
+        fix.className = 'job-retry job-fix';
+        fix.href = '/computer';
+        fix.textContent = 'Set it up';
+        row.appendChild(fix);
+      }
       const retry = document.createElement('button');
       retry.className = 'job-retry';
       retry.textContent = 'Retry';
